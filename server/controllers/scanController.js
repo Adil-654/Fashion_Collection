@@ -4,6 +4,10 @@ const scanProduct = async (req, res) => {
   try {
     const { qrData } = req.body;
 
+    // ----------------------------------------
+    // VALIDATE QR DATA
+    // ----------------------------------------
+
     if (!qrData) {
       return res.status(400).json({
         success: false,
@@ -18,7 +22,11 @@ const scanProduct = async (req, res) => {
       });
     }
 
-    const productId = qrData.replace("PRODUCT:", "");
+    // ----------------------------------------
+    // GET PRODUCT ID
+    // ----------------------------------------
+
+    const productId = qrData.replace("PRODUCT:", "").trim();
 
     const product = await Product.findById(productId);
 
@@ -29,6 +37,10 @@ const scanProduct = async (req, res) => {
       });
     }
 
+    // ----------------------------------------
+    // ACTIVE CHECK
+    // ----------------------------------------
+
     if (!product.isActive) {
       return res.status(400).json({
         success: false,
@@ -36,11 +48,62 @@ const scanProduct = async (req, res) => {
       });
     }
 
+    // ----------------------------------------
+    // ONLY AVAILABLE VARIANTS
+    // ----------------------------------------
+
+    const availableVariants = product.variants.filter(
+      (variant) => variant.status === "AVAILABLE"
+    );
+
+    // ----------------------------------------
+    // OUT OF STOCK
+    // ----------------------------------------
+
+    if (availableVariants.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "All units of this product are already sold",
+      });
+    }
+
+    // ----------------------------------------
+    // UNIQUE AVAILABLE COLORS
+    // ----------------------------------------
+
+    const availableColors = [
+      ...new Set(
+        availableVariants.map(
+          (variant) => variant.color
+        )
+      ),
+    ];
+
+    // ----------------------------------------
+    // RESPONSE
+    // ----------------------------------------
+
     return res.status(200).json({
       success: true,
-      product,
+
+      product: {
+        _id: product._id,
+        name: product.name,
+        sku: product.sku,
+        category: product.category,
+        sellingPrice: product.sellingPrice,
+        purchasePrice: product.purchasePrice,
+        quantity: product.quantity,
+        image: product.image,
+      },
+
+      availableVariants,
+
+      availableColors,
     });
   } catch (error) {
+    console.error("SCAN PRODUCT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to scan product",

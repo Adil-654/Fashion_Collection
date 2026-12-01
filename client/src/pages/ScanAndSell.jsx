@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+
 import {
   Search,
   ScanLine,
-  Plus,
-  Minus,
   Trash2,
   ShoppingCart,
   X,
@@ -12,40 +11,107 @@ import {
   CreditCard,
   CheckCircle2,
   AlertCircle,
+  ChevronDown,
+  Palette,
+  Ruler,
 } from "lucide-react";
+
 import { Html5Qrcode } from "html5-qrcode";
+
 import api from "../services/api";
+
 import "./scan-and-sell.css";
 
 function ScanAndSell() {
+  // ==========================================
+  // SEARCH
+  // ==========================================
+
   const [search, setSearch] = useState("");
   const [products, setProducts] = useState([]);
-  const [cart, setCart] = useState([]);
-  const [discount, setDiscount] = useState(0);
-  const [paymentMethod, setPaymentMethod] = useState("CASH");
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [messageType, setMessageType] = useState("success");
 
-  const [scannerOpen, setScannerOpen] = useState(false);
-  const [scannerLoading, setScannerLoading] = useState(false);
+  // ==========================================
+  // CART
+  // ==========================================
+
+  const [cart, setCart] = useState([]);
+
+  // ==========================================
+  // BILL
+  // ==========================================
+
+  const [discount, setDiscount] = useState(0);
+  const [paymentMethod, setPaymentMethod] =
+    useState("CASH");
+
+  // ==========================================
+  // LOADING / MESSAGE
+  // ==========================================
+
+  const [loading, setLoading] = useState(false);
+
+  const [message, setMessage] =
+    useState("");
+
+  const [messageType, setMessageType] =
+    useState("success");
+
+  // ==========================================
+  // QR SCANNER
+  // ==========================================
+
+  const [scannerOpen, setScannerOpen] =
+    useState(false);
+
+  const [scannerLoading, setScannerLoading] =
+    useState(false);
+
+  // ==========================================
+  // VARIANT SELECTOR
+  // ==========================================
+
+  const [variantSelectorOpen, setVariantSelectorOpen] =
+    useState(false);
+
+  const [selectedProduct, setSelectedProduct] =
+    useState(null);
+
+  const [availableVariants, setAvailableVariants] =
+    useState([]);
+
+  const [selectedColor, setSelectedColor] =
+    useState("");
+
+  const [selectedSize, setSelectedSize] =
+    useState("");
+
+  // ==========================================
+  // REFS
+  // ==========================================
 
   const scannerRef = useRef(null);
-  const scannerRunningRef = useRef(false);
-  const scanLockRef = useRef(false);
 
-  // ----------------------------------------
+  const scannerRunningRef =
+    useRef(false);
+
+  const scanLockRef =
+    useRef(false);
+
+  // ==========================================
   // MESSAGE
-  // ----------------------------------------
+  // ==========================================
 
-  const showMessage = (text, type = "success") => {
+  const showMessage = (
+    text,
+    type = "success"
+  ) => {
     setMessage(text);
     setMessageType(type);
   };
 
-  // ----------------------------------------
+  // ==========================================
   // SEARCH PRODUCTS
-  // ----------------------------------------
+  // ==========================================
 
   const searchProducts = async (value) => {
     setSearch(value);
@@ -56,220 +122,535 @@ function ScanAndSell() {
     }
 
     try {
-      const response = await api.get(
-        `/products?search=${encodeURIComponent(value)}`
+      const response =
+        await api.get(
+          `/products?search=${encodeURIComponent(
+            value
+          )}`
+        );
+
+      setProducts(
+        response.data.products || []
+      );
+    } catch (error) {
+      console.error(
+        "Product search failed:",
+        error
       );
 
-      setProducts(response.data.products || []);
-    } catch (error) {
-      console.error("Product search failed:", error);
       setProducts([]);
-      showMessage("Unable to search products.", "error");
+
+      showMessage(
+        "Unable to search products.",
+        "error"
+      );
     }
   };
 
-  // ----------------------------------------
-  // ADD PRODUCT TO CART
-  // ----------------------------------------
+  // ==========================================
+  // GET AVAILABLE VARIANTS
+  // ==========================================
 
-  const addToCart = (product) => {
-    setMessage("");
+  const getAvailableVariants = (
+    product
+  ) => {
+    return (product.variants || []).filter(
+      (variant) =>
+        variant.status === "AVAILABLE"
+    );
+  };
 
-    if (product.quantity <= 0) {
-      showMessage("Product is out of stock.", "error");
+  // ==========================================
+  // OPEN VARIANT SELECTOR
+  // ==========================================
+
+  const openVariantSelector = (
+    product,
+    variants = []
+  ) => {
+    const available =
+      variants.filter(
+        (variant) =>
+          variant.status === "AVAILABLE"
+      );
+
+    if (available.length === 0) {
+      showMessage(
+        "This product is out of stock.",
+        "error"
+      );
+
       return;
     }
 
-    const existing = cart.find((item) => item._id === product._id);
+    setSelectedProduct(product);
 
-    if (existing) {
-      if (existing.cartQuantity >= product.quantity) {
-        showMessage("Available stock limit reached.", "error");
-        return;
-      }
+    setAvailableVariants(
+      available
+    );
 
-      setCart(
-        cart.map((item) =>
-          item._id === product._id
-            ? {
-                ...item,
-                cartQuantity: item.cartQuantity + 1,
-              }
-            : item
+    setSelectedColor("");
+
+    setSelectedSize("");
+
+    setVariantSelectorOpen(true);
+  };
+
+  // ==========================================
+  // CLOSE VARIANT SELECTOR
+  // ==========================================
+
+  const closeVariantSelector = () => {
+    setVariantSelectorOpen(false);
+
+    setSelectedProduct(null);
+
+    setAvailableVariants([]);
+
+    setSelectedColor("");
+
+    setSelectedSize("");
+  };
+
+  // ==========================================
+  // AVAILABLE COLORS
+  // ==========================================
+
+  const availableColors = [
+    ...new Set(
+      availableVariants.map(
+        (variant) =>
+          variant.color
+      )
+    ),
+  ];
+
+  // ==========================================
+  // AVAILABLE SIZES
+  // ==========================================
+
+  const availableSizes = [
+    ...new Set(
+      availableVariants
+        .filter(
+          (variant) =>
+            variant.color ===
+            selectedColor
         )
+        .map(
+          (variant) =>
+            variant.size
+        )
+    ),
+  ];
+
+  // ==========================================
+  // ADD SELECTED VARIANT TO CART
+  // ==========================================
+
+  const addSelectedVariantToCart = () => {
+    if (!selectedProduct) {
+      showMessage(
+        "Product information is missing.",
+        "error"
       );
-    } else {
-      setCart([
-        ...cart,
-        {
-          ...product,
-          cartQuantity: 1,
-        },
-      ]);
+
+      return;
     }
+
+    if (!selectedColor) {
+      showMessage(
+        "Please select a color.",
+        "error"
+      );
+
+      return;
+    }
+
+    if (!selectedSize) {
+      showMessage(
+        "Please select a size.",
+        "error"
+      );
+
+      return;
+    }
+
+    // Find exact physical unit
+    const variant =
+      availableVariants.find(
+        (item) =>
+          item.color ===
+            selectedColor &&
+          item.size ===
+            selectedSize
+      );
+
+    if (!variant) {
+      showMessage(
+        "Selected color and size is not available.",
+        "error"
+      );
+
+      return;
+    }
+
+    // Prevent adding the same physical unit twice
+    const alreadyInCart =
+      cart.some(
+        (item) =>
+          item.variantId ===
+          variant._id
+      );
+
+    if (alreadyInCart) {
+      showMessage(
+        "This exact unit is already in the cart.",
+        "error"
+      );
+
+      return;
+    }
+
+    const cartItem = {
+      _id:
+        selectedProduct._id,
+
+      productId:
+        selectedProduct._id,
+
+      variantId:
+        variant._id,
+
+      name:
+        selectedProduct.name,
+
+      sku:
+        selectedProduct.sku,
+
+      category:
+        selectedProduct.category,
+
+      color:
+        variant.color,
+
+      size:
+        variant.size,
+
+      sellingPrice:
+        Number(
+          selectedProduct.sellingPrice
+        ),
+
+      purchasePrice:
+        Number(
+          selectedProduct.purchasePrice
+        ),
+
+      cartQuantity: 1,
+    };
+
+    setCart((prevCart) => [
+      ...prevCart,
+      cartItem,
+    ]);
 
     setSearch("");
+
     setProducts([]);
-  };
 
-  // ----------------------------------------
-  // QUANTITY
-  // ----------------------------------------
+    closeVariantSelector();
 
-  const increaseQuantity = (id) => {
-    setCart(
-      cart.map((item) => {
-        if (item._id !== id) return item;
-
-        if (item.cartQuantity >= item.quantity) {
-          showMessage("Available stock limit reached.", "error");
-          return item;
-        }
-
-        return {
-          ...item,
-          cartQuantity: item.cartQuantity + 1,
-        };
-      })
+    showMessage(
+      `${selectedProduct.name} — ${variant.color} / ${variant.size} added to cart.`,
+      "success"
     );
   };
 
-  const decreaseQuantity = (id) => {
-    setCart(
-      cart
-        .map((item) =>
-          item._id === id
-            ? {
-                ...item,
-                cartQuantity: item.cartQuantity - 1,
-              }
-            : item
-        )
-        .filter((item) => item.cartQuantity > 0)
+  // ==========================================
+  // REMOVE FROM CART
+  // ==========================================
+
+  const removeFromCart = (
+    variantId
+  ) => {
+    setCart((prevCart) =>
+      prevCart.filter(
+        (item) =>
+          item.variantId !==
+          variantId
+      )
     );
   };
 
-  const removeFromCart = (id) => {
-    setCart(cart.filter((item) => item._id !== id));
-  };
-
-  // ----------------------------------------
+  // ==========================================
   // QR SCANNER
-  // ----------------------------------------
+  // ==========================================
 
   const stopScanner = async () => {
-    if (scannerRef.current && scannerRunningRef.current) {
+    if (
+      scannerRef.current &&
+      scannerRunningRef.current
+    ) {
       try {
         await scannerRef.current.stop();
+
         await scannerRef.current.clear();
       } catch (error) {
-        console.error("Scanner stop error:", error);
+        console.error(
+          "Scanner stop error:",
+          error
+        );
       }
     }
 
-    scannerRunningRef.current = false;
-    scanLockRef.current = false;
-    scannerRef.current = null;
+    scannerRunningRef.current =
+      false;
+
+    scanLockRef.current =
+      false;
+
+    scannerRef.current =
+      null;
+
     setScannerLoading(false);
   };
 
+  // ==========================================
+  // CLOSE SCANNER
+  // ==========================================
+
   const closeScanner = async () => {
     await stopScanner();
+
     setScannerOpen(false);
   };
 
-  const handleQRScan = async (decodedText) => {
-    if (scanLockRef.current) return;
+  // ==========================================
+  // HANDLE QR SCAN
+  // ==========================================
 
-    scanLockRef.current = true;
+  const handleQRScan = async (
+    decodedText
+  ) => {
+    if (
+      scanLockRef.current
+    ) {
+      return;
+    }
+
+    scanLockRef.current =
+      true;
+
     setScannerLoading(true);
 
     try {
-      if (!decodedText.startsWith("PRODUCT:")) {
-        showMessage("Invalid product QR code.", "error");
-        scanLockRef.current = false;
+      // --------------------------------------
+      // VALIDATE QR
+      // --------------------------------------
+
+      if (
+        !decodedText.startsWith(
+          "PRODUCT:"
+        )
+      ) {
+        showMessage(
+          "Invalid product QR code.",
+          "error"
+        );
+
+        scanLockRef.current =
+          false;
+
         setScannerLoading(false);
+
         return;
       }
 
-      const response = await api.post("/scan/product", {
-        qrData: decodedText,
-      });
+      // --------------------------------------
+      // API
+      // --------------------------------------
 
-      const product = response.data.product;
+      const response =
+        await api.post(
+          "/scan/product",
+          {
+            qrData:
+              decodedText,
+          }
+        );
+
+      const product =
+        response.data.product;
+
+      const variants =
+        response.data
+          .availableVariants ||
+        [];
+
+      // --------------------------------------
+      // PRODUCT CHECK
+      // --------------------------------------
 
       if (!product) {
-        showMessage("Product not found.", "error");
-        scanLockRef.current = false;
+        showMessage(
+          "Product not found.",
+          "error"
+        );
+
+        scanLockRef.current =
+          false;
+
         setScannerLoading(false);
+
         return;
       }
 
-      addToCart(product);
+      // --------------------------------------
+      // STOCK CHECK
+      // --------------------------------------
+
+      if (
+        variants.length === 0
+      ) {
+        showMessage(
+          "This product is out of stock.",
+          "error"
+        );
+
+        await stopScanner();
+
+        setScannerOpen(false);
+
+        return;
+      }
+
+      // --------------------------------------
+      // OPEN VARIANT SELECTOR
+      // --------------------------------------
+
+      openVariantSelector(
+        product,
+        variants
+      );
+
+      // --------------------------------------
+      // STOP CAMERA
+      // --------------------------------------
 
       await stopScanner();
-      setScannerOpen(false);
 
-      showMessage(`${product.name} added to cart.`, "success");
+      setScannerOpen(false);
     } catch (error) {
+      console.error(
+        "QR scan error:",
+        error
+      );
+
       showMessage(
-        error.response?.data?.message || "Failed to scan product.",
+        error.response?.data
+          ?.message ||
+          "Failed to scan product.",
         "error"
       );
-      scanLockRef.current = false;
+
+      scanLockRef.current =
+        false;
+
       setScannerLoading(false);
     }
   };
 
+  // ==========================================
+  // START SCANNER
+  // ==========================================
+
   const startScanner = async () => {
-    if (scannerOpen) return;
+    if (scannerOpen) {
+      return;
+    }
 
     setScannerOpen(true);
+
     setScannerLoading(true);
-    scanLockRef.current = false;
 
-    setTimeout(async () => {
-      try {
-        const scanner = new Html5Qrcode("qr-reader");
-        scannerRef.current = scanner;
+    scanLockRef.current =
+      false;
 
-        const cameras = await Html5Qrcode.getCameras();
+    setTimeout(
+      async () => {
+        try {
+          const scanner =
+            new Html5Qrcode(
+              "qr-reader"
+            );
 
-        if (!cameras || cameras.length === 0) {
-          throw new Error("No camera found on this device.");
-        }
+          scannerRef.current =
+            scanner;
 
-        const cameraId = cameras[0].id;
+          const cameras =
+            await Html5Qrcode.getCameras();
 
-        await scanner.start(
-          cameraId,
-          {
-            fps: 10,
-            qrbox: {
-              width: 250,
-              height: 250,
+          if (
+            !cameras ||
+            cameras.length === 0
+          ) {
+            throw new Error(
+              "No camera found on this device."
+            );
+          }
+
+          const cameraId =
+            cameras[0].id;
+
+          await scanner.start(
+            cameraId,
+            {
+              fps: 10,
+
+              qrbox: {
+                width: 250,
+                height: 250,
+              },
             },
-          },
-          async (decodedText) => {
-            await handleQRScan(decodedText);
-          },
-          () => {}
-        );
 
-        scannerRunningRef.current = true;
-        setScannerLoading(false);
-      } catch (error) {
-        console.error("Camera scanner error:", error);
+            async (
+              decodedText
+            ) => {
+              await handleQRScan(
+                decodedText
+              );
+            },
 
-        setScannerLoading(false);
-        showMessage(
-          error.message ||
-            "Unable to start camera. Please allow camera permission.",
-          "error"
-        );
-      }
-    }, 120);
+            () => {}
+          );
+
+          scannerRunningRef.current =
+            true;
+
+          setScannerLoading(false);
+        } catch (error) {
+          console.error(
+            "Camera scanner error:",
+            error
+          );
+
+          setScannerLoading(false);
+
+          showMessage(
+            error.message ||
+              "Unable to start camera. Please allow camera permission.",
+            "error"
+          );
+        }
+      },
+      120
+    );
   };
+
+  // ==========================================
+  // CLEANUP
+  // ==========================================
 
   useEffect(() => {
     return () => {
@@ -277,73 +658,142 @@ function ScanAndSell() {
     };
   }, []);
 
-  // ----------------------------------------
-  // BILL
-  // ----------------------------------------
+  // ==========================================
+  // BILL CALCULATION
+  // ==========================================
 
-  const subtotal = cart.reduce(
-    (total, item) =>
-      total + item.sellingPrice * item.cartQuantity,
-    0
-  );
+  const subtotal =
+    cart.reduce(
+      (total, item) =>
+        total +
+        Number(
+          item.sellingPrice
+        ),
+      0
+    );
 
-  const discountAmount = Math.min(
-    Math.max(Number(discount) || 0, 0),
-    subtotal
-  );
+  const discountAmount =
+    Math.min(
+      Math.max(
+        Number(
+          discount
+        ) || 0,
+        0
+      ),
+      subtotal
+    );
 
-  const total = subtotal - discountAmount;
+  const total =
+    subtotal -
+    discountAmount;
 
-  // ----------------------------------------
+  // ==========================================
   // COMPLETE SALE
-  // ----------------------------------------
+  // ==========================================
 
-  const completeSale = async () => {
-    if (cart.length === 0) {
-      showMessage("Cart is empty.", "error");
-      return;
-    }
+  const completeSale =
+    async () => {
+      if (
+        cart.length === 0
+      ) {
+        showMessage(
+          "Cart is empty.",
+          "error"
+        );
 
-    try {
-      setLoading(true);
-      setMessage("");
+        return;
+      }
 
-      const response = await api.post("/sales", {
-        items: cart.map((item) => ({
-          productId: item._id,
-          quantity: item.cartQuantity,
-        })),
-        discount: discountAmount,
-        paymentMethod,
-      });
+      try {
+        setLoading(true);
 
-      showMessage(
-        `Sale completed successfully — ${response.data.sale.saleNumber}`,
-        "success"
-      );
+        setMessage("");
 
-      setCart([]);
-      setDiscount(0);
-      setSearch("");
-      setProducts([]);
-    } catch (error) {
-      showMessage(
-        error.response?.data?.message || "Failed to complete sale.",
-        "error"
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+        // ------------------------------------
+        // SEND EXACT VARIANT IDs
+        // ------------------------------------
+
+        const response =
+          await api.post(
+            "/sales",
+            {
+              items:
+                cart.map(
+                  (item) => ({
+                    productId:
+                      item.productId,
+
+                    variantId:
+                      item.variantId,
+
+                    quantity: 1,
+                  })
+                ),
+
+              discount:
+                discountAmount,
+
+              paymentMethod,
+            }
+          );
+
+        // ------------------------------------
+        // SUCCESS
+        // ------------------------------------
+
+        showMessage(
+          `Sale completed successfully — ${response.data.sale.saleNumber}`,
+          "success"
+        );
+
+        setCart([]);
+
+        setDiscount(0);
+
+        setSearch("");
+
+        setProducts([]);
+      } catch (error) {
+        console.error(
+          "Complete sale error:",
+          error
+        );
+
+        showMessage(
+          error.response?.data
+            ?.message ||
+            "Failed to complete sale.",
+          "error"
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+  // ==========================================
+  // RENDER
+  // ==========================================
 
   return (
     <div className="page-content scan-sell-page">
+
+      {/* ======================================
+          PAGE HEADER
+      ====================================== */}
+
       <div className="page-header scan-sell-header">
         <div>
-          <div className="breadcrumb">POINT OF SALE</div>
-          <h1>Scan & Sell</h1>
+          <div className="breadcrumb">
+            POINT OF SALE
+          </div>
+
+          <h1>
+            Scan & Sell
+          </h1>
+
           <p className="page-description">
-            Scan a product QR or search your inventory to create a sale.
+            Scan a product QR or search your
+            inventory to create a sale.
           </p>
         </div>
 
@@ -353,347 +803,1008 @@ function ScanAndSell() {
         </div>
       </div>
 
+      {/* ======================================
+          ALERT
+      ====================================== */}
+
       {message && (
-        <div className={`pos-alert ${messageType}`}>
-          {messageType === "success" ? (
-            <CheckCircle2 size={18} />
+        <div
+          className={`pos-alert ${messageType}`}
+        >
+          {messageType ===
+          "success" ? (
+            <CheckCircle2
+              size={18}
+            />
           ) : (
-            <AlertCircle size={18} />
+            <AlertCircle
+              size={18}
+            />
           )}
-          <span>{message}</span>
+
+          <span>
+            {message}
+          </span>
+
           <button
             type="button"
             className="pos-alert-close"
-            onClick={() => setMessage("")}
+            onClick={() =>
+              setMessage("")
+            }
           >
             <X size={16} />
           </button>
         </div>
       )}
 
+      {/* ======================================
+          POS LAYOUT
+      ====================================== */}
+
       <div className="pos-layout">
-        {/* LEFT */}
+
+        {/* ====================================
+            LEFT
+        ==================================== */}
+
         <div className="pos-products">
+
+          {/* ==================================
+              SEARCH CARD
+          ================================== */}
+
           <div className="pos-search-card">
+
             <div className="pos-search-header">
+
               <div>
-                <span className="pos-section-kicker">PRODUCT SEARCH</span>
-                <h2>Find a product</h2>
+                <span className="pos-section-kicker">
+                  PRODUCT SEARCH
+                </span>
+
+                <h2>
+                  Find a product
+                </h2>
+
                 <p>
-                  Search by name, SKU or scan the QR attached to the product.
+                  Search by name, SKU or scan
+                  the QR attached to the product.
                 </p>
               </div>
 
               <button
                 type="button"
                 className="scan-button"
-                onClick={startScanner}
+                onClick={
+                  startScanner
+                }
               >
-                <ScanLine size={18} />
+                <ScanLine
+                  size={18}
+                />
+
                 Scan QR
               </button>
             </div>
 
+            {/* SEARCH INPUT */}
+
             <div className="search-wrapper">
-              <Search size={20} />
+
+              <Search
+                size={20}
+              />
+
               <input
                 type="text"
                 placeholder="Search product name, SKU or category..."
                 value={search}
-                onChange={(e) => searchProducts(e.target.value)}
+                onChange={(e) =>
+                  searchProducts(
+                    e.target.value
+                  )
+                }
               />
-              <span className="search-shortcut">⌕</span>
+
+              <span className="search-shortcut">
+                ⌕
+              </span>
             </div>
 
-            {products.length > 0 && (
+            {/* SEARCH RESULTS */}
+
+            {products.length >
+              0 && (
               <div className="search-results">
-                {products.map((product) => (
-                  <button
-                    type="button"
-                    key={product._id}
-                    className="search-result-item"
-                    onClick={() => addToCart(product)}
-                  >
-                    <div className="search-result-product">
-                      <div className="result-product-icon">
-                        {product.name?.charAt(0)?.toUpperCase() || "P"}
+
+                {products.map(
+                  (product) => (
+                    <button
+                      type="button"
+                      key={
+                        product._id
+                      }
+                      className="search-result-item"
+                      onClick={() =>
+                        openVariantSelector(
+                          product,
+                          getAvailableVariants(
+                            product
+                          )
+                        )
+                      }
+                    >
+
+                      <div className="search-result-product">
+
+                        <div className="result-product-icon">
+                          {product.name
+                            ?.charAt(
+                              0
+                            )
+                            ?.toUpperCase() ||
+                            "P"}
+                        </div>
+
+                        <div>
+                          <strong>
+                            {
+                              product.name
+                            }
+                          </strong>
+
+                          <span>
+                            {
+                              product.sku
+                            }
+                            {" · "}
+                            {
+                              product.category
+                            }
+                          </span>
+                        </div>
+
                       </div>
 
-                      <div>
-                        <strong>{product.name}</strong>
-                        <span>
-                          {product.sku} · {product.category}
+                      <div className="search-result-price">
+
+                        <strong>
+                          ₹
+                          {Number(
+                            product.sellingPrice
+                          ).toLocaleString(
+                            "en-IN"
+                          )}
+                        </strong>
+
+                        <span
+                          className={
+                            product.quantity <=
+                            5
+                              ? "low-stock-text"
+                              : ""
+                          }
+                        >
+                          {
+                            product.quantity
+                          }{" "}
+                          in stock
                         </span>
-                      </div>
-                    </div>
 
-                    <div className="search-result-price">
-                      <strong>
-                        ₹{product.sellingPrice.toLocaleString("en-IN")}
-                      </strong>
-                      <span
-                        className={
-                          product.quantity <= 5
-                            ? "low-stock-text"
-                            : ""
-                        }
-                      >
-                        {product.quantity} in stock
-                      </span>
-                    </div>
-                  </button>
-                ))}
+                      </div>
+
+                    </button>
+                  )
+                )}
+
               </div>
             )}
           </div>
 
+          {/* ==================================
+              CART
+          ================================== */}
+
           <div className="pos-cart-card">
+
             <div className="cart-header">
+
               <div>
-                <span className="pos-section-kicker">CURRENT ORDER</span>
-                <h2>Shopping cart</h2>
+                <span className="pos-section-kicker">
+                  CURRENT ORDER
+                </span>
+
+                <h2>
+                  Shopping cart
+                </h2>
+
                 <p>
-                  {cart.length === 0
+                  {cart.length ===
+                  0
                     ? "No products added yet"
                     : `${cart.length} product${
-                        cart.length !== 1 ? "s" : ""
+                        cart.length !==
+                        1
+                          ? "s"
+                          : ""
                       } in this order`}
                 </p>
               </div>
 
               <div className="cart-count">
-                <ShoppingCart size={16} />
-                <span>{cart.length}</span>
+
+                <ShoppingCart
+                  size={16}
+                />
+
+                <span>
+                  {
+                    cart.length
+                  }
+                </span>
+
               </div>
             </div>
 
-            {cart.length === 0 ? (
+            {/* EMPTY CART */}
+
+            {cart.length ===
+            0 ? (
               <div className="empty-state">
+
                 <div className="empty-cart-icon">
-                  <ShoppingCart size={30} />
+                  <ShoppingCart
+                    size={30}
+                  />
                 </div>
-                <h3>Your cart is empty</h3>
+
+                <h3>
+                  Your cart is empty
+                </h3>
+
                 <p>
-                  Search for a product or scan its QR code to add it to the
-                  order.
+                  Search for a product or
+                  scan its QR code to add it
+                  to the order.
                 </p>
+
               </div>
             ) : (
+
+              /* CART LIST */
+
               <div className="cart-list">
-                {cart.map((item) => (
-                  <div className="cart-item" key={item._id}>
-                    <div className="cart-product-info">
-                      <div className="cart-product-icon">
-                        {item.name?.charAt(0)?.toUpperCase() || "P"}
-                      </div>
 
-                      <div className="cart-product-copy">
-                        <h3>{item.name}</h3>
-                        <p>
-                          {item.sku}
-                          <span>·</span> ₹
-                          {item.sellingPrice.toLocaleString("en-IN")} / unit
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="quantity-control">
-                      <button
-                        type="button"
-                        aria-label="Decrease quantity"
-                        onClick={() => decreaseQuantity(item._id)}
-                      >
-                        <Minus size={15} />
-                      </button>
-
-                      <span>{item.cartQuantity}</span>
-
-                      <button
-                        type="button"
-                        aria-label="Increase quantity"
-                        onClick={() => increaseQuantity(item._id)}
-                      >
-                        <Plus size={15} />
-                      </button>
-                    </div>
-
-                    <div className="cart-item-total">
-                      <strong>
-                        ₹
-                        {(
-                          item.sellingPrice * item.cartQuantity
-                        ).toLocaleString("en-IN")}
-                      </strong>
-                      <span>
-                        {item.cartQuantity} × ₹
-                        {item.sellingPrice.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      className="delete-cart-item"
-                      aria-label="Remove product"
-                      onClick={() => removeFromCart(item._id)}
+                {cart.map(
+                  (item) => (
+                    <div
+                      className="cart-item"
+                      key={
+                        item.variantId
+                      }
                     >
-                      <Trash2 size={17} />
-                    </button>
-                  </div>
-                ))}
+
+                      {/* PRODUCT */}
+
+                      <div className="cart-product-info">
+
+                        <div className="cart-product-icon">
+                          {item.name
+                            ?.charAt(
+                              0
+                            )
+                            ?.toUpperCase() ||
+                            "P"}
+                        </div>
+
+                        <div className="cart-product-copy">
+
+                          <h3>
+                            {
+                              item.name
+                            }
+                          </h3>
+
+                          <p>
+                            {
+                              item.sku
+                            }
+
+                            <span>
+                              ·
+                            </span>
+
+                            <span className="cart-variant-text">
+                              {
+                                item.color
+                              }
+                              {" / "}
+                              {
+                                item.size
+                              }
+                            </span>
+
+                            <span>
+                              ·
+                            </span>
+
+                            ₹
+                            {Number(
+                              item.sellingPrice
+                            ).toLocaleString(
+                              "en-IN"
+                            )}
+                          </p>
+
+                        </div>
+
+                      </div>
+
+                      {/* UNIT */}
+
+                      <div className="cart-unit-badge">
+
+                        <span>
+                          1 unit
+                        </span>
+
+                      </div>
+
+                      {/* TOTAL */}
+
+                      <div className="cart-item-total">
+
+                        <strong>
+                          ₹
+                          {Number(
+                            item.sellingPrice
+                          ).toLocaleString(
+                            "en-IN"
+                          )}
+                        </strong>
+
+                        <span>
+                          {
+                            item.color
+                          }{" "}
+                          /{" "}
+                          {
+                            item.size
+                          }
+                        </span>
+
+                      </div>
+
+                      {/* DELETE */}
+
+                      <button
+                        type="button"
+                        className="delete-cart-item"
+                        aria-label="Remove product"
+                        onClick={() =>
+                          removeFromCart(
+                            item.variantId
+                          )
+                        }
+                      >
+                        <Trash2
+                          size={17}
+                        />
+                      </button>
+
+                    </div>
+                  )
+                )}
+
               </div>
             )}
           </div>
         </div>
 
-        {/* RIGHT BILL */}
+        {/* ====================================
+            RIGHT BILL
+        ==================================== */}
+
         <aside className="pos-summary">
+
           <div className="bill-card">
+
             <div className="bill-header">
+
               <div>
-                <span className="pos-section-kicker">CHECKOUT</span>
-                <h2>Bill summary</h2>
+                <span className="pos-section-kicker">
+                  CHECKOUT
+                </span>
+
+                <h2>
+                  Bill summary
+                </h2>
               </div>
-              <span className="bill-status">Draft</span>
+
+              <span className="bill-status">
+                Draft
+              </span>
             </div>
 
             <div className="bill-body">
+
+              {/* SUBTOTAL */}
+
               <div className="bill-row">
-                <span>Subtotal</span>
+
+                <span>
+                  Subtotal
+                </span>
+
                 <strong>
-                  ₹{subtotal.toLocaleString("en-IN")}
+                  ₹
+                  {subtotal.toLocaleString(
+                    "en-IN"
+                  )}
                 </strong>
+
               </div>
 
+              {/* DISCOUNT */}
+
               <div className="discount-section">
-                <label htmlFor="discount">Discount</label>
+
+                <label htmlFor="discount">
+                  Discount
+                </label>
 
                 <div className="discount-input">
-                  <span>₹</span>
+
+                  <span>
+                    ₹
+                  </span>
+
                   <input
                     id="discount"
                     type="number"
                     min="0"
-                    max={subtotal}
-                    value={discount}
-                    onChange={(e) => setDiscount(e.target.value)}
+                    max={
+                      subtotal
+                    }
+                    value={
+                      discount
+                    }
+                    onChange={(
+                      e
+                    ) =>
+                      setDiscount(
+                        e.target
+                          .value
+                      )
+                    }
                     placeholder="0"
                   />
+
                 </div>
               </div>
+
+              {/* TOTAL */}
 
               <div className="total-row">
+
                 <div>
-                  <span>Total payable</span>
-                  <small>Including all discounts</small>
+                  <span>
+                    Total payable
+                  </span>
+
+                  <small>
+                    Including all discounts
+                  </small>
                 </div>
+
                 <strong>
-                  ₹{total.toLocaleString("en-IN")}
+                  ₹
+                  {total.toLocaleString(
+                    "en-IN"
+                  )}
                 </strong>
+
               </div>
+
+              {/* PAYMENT */}
 
               <div className="payment-section">
-                <label>Payment method</label>
+
+                <label>
+                  Payment method
+                </label>
 
                 <div className="payment-options">
+
                   {[
-                    { value: "CASH", label: "Cash", icon: Banknote },
-                    { value: "UPI", label: "UPI", icon: Smartphone },
-                    { value: "CARD", label: "Card", icon: CreditCard },
-                  ].map(({ value, label, icon: Icon }) => (
-                    <button
-                      type="button"
-                      key={value}
-                      className={
-                        paymentMethod === value
-                          ? "payment-option active"
-                          : "payment-option"
-                      }
-                      onClick={() => setPaymentMethod(value)}
-                    >
-                      <Icon size={18} />
-                      <span>{label}</span>
-                    </button>
-                  ))}
+                    {
+                      value:
+                        "CASH",
+                      label:
+                        "Cash",
+                      icon:
+                        Banknote,
+                    },
+
+                    {
+                      value:
+                        "UPI",
+                      label:
+                        "UPI",
+                      icon:
+                        Smartphone,
+                    },
+
+                    {
+                      value:
+                        "CARD",
+                      label:
+                        "Card",
+                      icon:
+                        CreditCard,
+                    },
+                  ].map(
+                    ({
+                      value,
+                      label,
+                      icon: Icon,
+                    }) => (
+                      <button
+                        type="button"
+                        key={
+                          value
+                        }
+                        className={
+                          paymentMethod ===
+                          value
+                            ? "payment-option active"
+                            : "payment-option"
+                        }
+                        onClick={() =>
+                          setPaymentMethod(
+                            value
+                          )
+                        }
+                      >
+                        <Icon
+                          size={18}
+                        />
+
+                        <span>
+                          {
+                            label
+                          }
+                        </span>
+                      </button>
+                    )
+                  )}
+
                 </div>
               </div>
+
+              {/* COMPLETE SALE */}
 
               <button
                 type="button"
                 className="complete-sale-button"
-                disabled={loading || cart.length === 0}
-                onClick={completeSale}
+                disabled={
+                  loading ||
+                  cart.length ===
+                    0
+                }
+                onClick={
+                  completeSale
+                }
               >
                 {loading ? (
                   <>
                     <span className="button-spinner" />
+
                     Processing sale...
                   </>
                 ) : (
                   <>
                     Complete Sale
-                    <span>₹{total.toLocaleString("en-IN")}</span>
+
+                    <span>
+                      ₹
+                      {total.toLocaleString(
+                        "en-IN"
+                      )}
+                    </span>
                   </>
                 )}
               </button>
 
               <p className="checkout-note">
-                Stock will be deducted automatically after successful payment.
+                Selected physical units will
+                be marked as sold after
+                successful payment.
               </p>
+
             </div>
           </div>
         </aside>
       </div>
 
-      {/* QR SCANNER MODAL */}
+      {/* ======================================
+          QR SCANNER MODAL
+      ====================================== */}
+
       {scannerOpen && (
         <div className="qr-modal-overlay">
+
           <div className="qr-modal">
+
             <div className="qr-modal-header">
+
               <div>
-                <span className="pos-section-kicker">PRODUCT IDENTIFICATION</span>
-                <h2>Scan product QR</h2>
+
+                <span className="pos-section-kicker">
+                  PRODUCT IDENTIFICATION
+                </span>
+
+                <h2>
+                  Scan product QR
+                </h2>
+
                 <p>
-                  Hold the QR code inside the camera frame.
+                  Hold the QR code inside
+                  the camera frame.
                 </p>
+
               </div>
 
               <button
                 type="button"
                 className="qr-close-button"
-                onClick={closeScanner}
+                onClick={
+                  closeScanner
+                }
                 aria-label="Close scanner"
               >
                 <X size={20} />
               </button>
+
             </div>
 
             <div className="qr-camera-shell">
-              <div id="qr-reader" className="qr-reader" />
+
+              <div
+                id="qr-reader"
+                className="qr-reader"
+              />
+
               <div className="scanner-corner top-left" />
               <div className="scanner-corner top-right" />
               <div className="scanner-corner bottom-left" />
               <div className="scanner-corner bottom-right" />
+
             </div>
 
             {scannerLoading && (
               <div className="scanner-status">
+
                 <span className="button-spinner" />
+
                 Starting camera...
+
               </div>
             )}
 
             <div className="scanner-help">
-              <ScanLine size={18} />
+
+              <ScanLine
+                size={18}
+              />
+
               <div>
-                <strong>Keep the QR code steady</strong>
+
+                <strong>
+                  Keep the QR code steady
+                </strong>
+
                 <span>
-                  Use good lighting and keep the complete QR code visible.
+                  Use good lighting and
+                  keep the complete QR
+                  code visible.
                 </span>
+
               </div>
+
             </div>
           </div>
         </div>
       )}
+
+      {/* ======================================
+          VARIANT SELECTOR MODAL
+      ====================================== */}
+
+      {variantSelectorOpen &&
+        selectedProduct && (
+          <div className="variant-modal-overlay">
+
+            <div className="variant-modal">
+
+              {/* HEADER */}
+
+              <div className="variant-modal-header">
+
+                <div>
+
+                  <span className="pos-section-kicker">
+                    PRODUCT VARIANT
+                  </span>
+
+                  <h2>
+                    Select Variant
+                  </h2>
+
+                  <p>
+                    Choose the available
+                    color and size.
+                  </p>
+
+                </div>
+
+                <button
+                  type="button"
+                  className="variant-modal-close"
+                  onClick={
+                    closeVariantSelector
+                  }
+                >
+                  <X size={20} />
+                </button>
+
+              </div>
+
+              {/* PRODUCT SUMMARY */}
+
+              <div className="variant-product-summary">
+
+                <div className="variant-product-icon">
+                  {selectedProduct.name
+                    ?.charAt(
+                      0
+                    )
+                    ?.toUpperCase() ||
+                    "P"}
+                </div>
+
+                <div>
+
+                  <h3>
+                    {
+                      selectedProduct.name
+                    }
+                  </h3>
+
+                  <p>
+                    {
+                      selectedProduct.sku
+                    }
+                    {" · "}
+                    {
+                      selectedProduct.category
+                    }
+                  </p>
+
+                </div>
+
+                <div className="variant-product-price">
+
+                  ₹
+                  {Number(
+                    selectedProduct.sellingPrice
+                  ).toLocaleString(
+                    "en-IN"
+                  )}
+
+                </div>
+              </div>
+
+              {/* COLOR */}
+
+              <div className="variant-field">
+
+                <label>
+                  <Palette
+                    size={16}
+                  />
+
+                  Color
+                </label>
+
+                <div className="select-wrapper">
+
+                  <select
+                    value={
+                      selectedColor
+                    }
+                    onChange={(
+                      e
+                    ) => {
+                      setSelectedColor(
+                        e.target
+                          .value
+                      );
+
+                      setSelectedSize(
+                        ""
+                      );
+                    }}
+                  >
+
+                    <option value="">
+                      Select Color
+                    </option>
+
+                    {availableColors.map(
+                      (
+                        color
+                      ) => (
+                        <option
+                          key={
+                            color
+                          }
+                          value={
+                            color
+                          }
+                        >
+                          {
+                            color
+                          }
+                        </option>
+                      )
+                    )}
+
+                  </select>
+
+                  <ChevronDown
+                    size={18}
+                  />
+
+                </div>
+
+              </div>
+
+              {/* SIZE */}
+
+              <div className="variant-field">
+
+                <label>
+                  <Ruler
+                    size={16}
+                  />
+
+                  Size
+                </label>
+
+                <div className="select-wrapper">
+
+                  <select
+                    value={
+                      selectedSize
+                    }
+                    onChange={(
+                      e
+                    ) =>
+                      setSelectedSize(
+                        e.target
+                          .value
+                      )
+                    }
+                    disabled={
+                      !selectedColor
+                    }
+                  >
+
+                    <option value="">
+                      {selectedColor
+                        ? "Select Size"
+                        : "Select color first"}
+                    </option>
+
+                    {availableSizes.map(
+                      (
+                        size
+                      ) => (
+                        <option
+                          key={
+                            size
+                          }
+                          value={
+                            size
+                          }
+                        >
+                          {
+                            size
+                          }
+                        </option>
+                      )
+                    )}
+
+                  </select>
+
+                  <ChevronDown
+                    size={18}
+                  />
+
+                </div>
+
+              </div>
+
+              {/* SELECTED VARIANT */}
+
+              {selectedColor &&
+                selectedSize && (
+                  <div className="selected-variant-preview">
+
+                    <div>
+
+                      <span>
+                        Selected unit
+                      </span>
+
+                      <strong>
+                        {
+                          selectedColor
+                        }{" "}
+                        /{" "}
+                        {
+                          selectedSize
+                        }
+                      </strong>
+
+                    </div>
+
+                    <CheckCircle2
+                      size={20}
+                    />
+
+                  </div>
+                )}
+
+              {/* ACTIONS */}
+
+              <div className="variant-modal-actions">
+
+                <button
+                  type="button"
+                  className="variant-cancel-button"
+                  onClick={
+                    closeVariantSelector
+                  }
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  className="variant-add-button"
+                  disabled={
+                    !selectedColor ||
+                    !selectedSize
+                  }
+                  onClick={
+                    addSelectedVariantToCart
+                  }
+                >
+                  <ShoppingCart
+                    size={18}
+                  />
+
+                  Add to Cart
+                </button>
+
+              </div>
+
+            </div>
+          </div>
+        )}
     </div>
   );
 }

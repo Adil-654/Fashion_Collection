@@ -1,9 +1,14 @@
 const express = require("express");
 
-const { scanProduct } = require("../controllers/scanController");
+const {
+  scanProduct,
+} = require("../controllers/scanController");
 
 const router = express.Router();
 
-router.post("/product", scanProduct);
+router.post(
+  "/product",
+  scanProduct
+);
 
 module.exports = router;

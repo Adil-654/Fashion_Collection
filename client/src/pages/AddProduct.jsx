@@ -8,13 +8,11 @@ import {
   CheckCircle,
 } from "lucide-react";
 
-import { Link, useNavigate } from "react-router-dom";
-
+import { Link } from "react-router-dom";
+import "./add-product.css";
 import api from "../services/api";
 
 function AddProduct() {
-  const navigate = useNavigate();
-
   const [loading, setLoading] = useState(false);
   const [createdProduct, setCreatedProduct] = useState(null);
 
@@ -22,14 +20,16 @@ function AddProduct() {
     name: "",
     sku: "",
     category: "",
-    brand: "",
-    design: "",
-    color: "",
-    size: "",
     purchasePrice: "",
     sellingPrice: "",
     quantity: "",
   });
+
+  const [variants, setVariants] = useState([]);
+
+  // ==========================================
+  // HANDLE BASIC INPUT
+  // ==========================================
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -38,27 +38,111 @@ function AddProduct() {
       ...prev,
       [name]: value,
     }));
+
+    // Generate unit rows according to quantity
+    if (name === "quantity") {
+      const quantity = Number(value);
+
+      if (quantity > 0) {
+        setVariants((prev) => {
+          const newVariants = [];
+
+          for (let i = 0; i < quantity; i++) {
+            newVariants.push({
+              unitNumber: i + 1,
+              color: prev[i]?.color || "",
+              size: prev[i]?.size || "",
+            });
+          }
+
+          return newVariants;
+        });
+      } else {
+        setVariants([]);
+      }
+    }
   };
+
+  // ==========================================
+  // HANDLE VARIANT INPUT
+  // ==========================================
+
+  const handleVariantChange = (
+    index,
+    field,
+    value
+  ) => {
+    setVariants((prev) => {
+      const updated = [...prev];
+
+      updated[index] = {
+        ...updated[index],
+        [field]: value,
+      };
+
+      return updated;
+    });
+  };
+
+  // ==========================================
+  // SUBMIT
+  // ==========================================
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    const quantity = Number(formData.quantity);
+
+    if (variants.length !== quantity) {
+      alert(
+        "Please add color and size for all units."
+      );
+      return;
+    }
+
+    const incompleteVariant = variants.find(
+      (variant) =>
+        !variant.color.trim() ||
+        !variant.size.trim()
+    );
+
+    if (incompleteVariant) {
+      alert(
+        `Please enter color and size for Unit ${incompleteVariant.unitNumber}.`
+      );
+      return;
+    }
 
     setLoading(true);
 
     try {
       const response = await api.post("/products", {
-        ...formData,
-        purchasePrice: Number(formData.purchasePrice),
-        sellingPrice: Number(formData.sellingPrice),
-        quantity: Number(formData.quantity),
+        name: formData.name.trim(),
+        sku: formData.sku.trim(),
+        category: formData.category,
+        purchasePrice: Number(
+          formData.purchasePrice
+        ),
+        sellingPrice: Number(
+          formData.sellingPrice
+        ),
+        quantity,
+        variants: variants.map((variant) => ({
+          color: variant.color.trim(),
+          size: variant.size.trim(),
+        })),
       });
 
       const product =
-        response.data.product || response.data;
+        response.data.product ||
+        response.data;
 
       setCreatedProduct(product);
     } catch (error) {
-      console.error("Failed to create product:", error);
+      console.error(
+        "Failed to create product:",
+        error
+      );
 
       alert(
         error.response?.data?.message ||
@@ -69,12 +153,37 @@ function AddProduct() {
     }
   };
 
+  // ==========================================
+  // RESET
+  // ==========================================
+
+  const resetForm = () => {
+    setCreatedProduct(null);
+
+    setFormData({
+      name: "",
+      sku: "",
+      category: "",
+      purchasePrice: "",
+      sellingPrice: "",
+      quantity: "",
+    });
+
+    setVariants([]);
+  };
+
+  // ==========================================
+  // SUCCESS SCREEN
+  // ==========================================
+
   if (createdProduct) {
     return (
       <div>
         <div className="page-header">
           <div>
-            <p className="breadcrumb">Products / New Product</p>
+            <p className="breadcrumb">
+              Products / New Product
+            </p>
 
             <h1>Product Created</h1>
 
@@ -89,12 +198,33 @@ function AddProduct() {
             <CheckCircle size={32} />
           </div>
 
-          <h2>{createdProduct.name}</h2>
+          <h2>
+            {createdProduct.name}
+          </h2>
 
           <p>
-            Product <strong>{createdProduct.sku}</strong> has been
-            added to your inventory.
+            Product{" "}
+            <strong>
+              {createdProduct.sku}
+            </strong>{" "}
+            has been added to your inventory.
           </p>
+
+          <div className="created-summary">
+            <div>
+              <span>Category</span>
+              <strong>
+                {createdProduct.category}
+              </strong>
+            </div>
+
+            <div>
+              <span>Quantity</span>
+              <strong>
+                {createdProduct.quantity} Units
+              </strong>
+            </div>
+          </div>
 
           {createdProduct.qrCode && (
             <div className="qr-preview">
@@ -104,18 +234,26 @@ function AddProduct() {
               />
 
               <div>
-                <h3>Product QR Code</h3>
+                <h3>
+                  Product QR Code
+                </h3>
 
                 <p>
-                  Attach this QR code to all units of this product.
+                  Attach this QR code to all
+                  units of this product.
                 </p>
 
                 <button
                   className="btn btn-primary"
                   onClick={() => {
-                    const link = document.createElement("a");
+                    const link =
+                      document.createElement(
+                        "a"
+                      );
 
-                    link.href = createdProduct.qrCode;
+                    link.href =
+                      createdProduct.qrCode;
+
                     link.download = `${createdProduct.sku}-qr.png`;
 
                     link.click();
@@ -129,28 +267,16 @@ function AddProduct() {
           )}
 
           <div className="success-actions">
-            <Link to="/products" className="btn btn-secondary">
+            <Link
+              to="/products"
+              className="btn btn-secondary"
+            >
               View Products
             </Link>
 
             <button
               className="btn btn-primary"
-              onClick={() => {
-                setCreatedProduct(null);
-
-                setFormData({
-                  name: "",
-                  sku: "",
-                  category: "",
-                  brand: "",
-                  design: "",
-                  color: "",
-                  size: "",
-                  purchasePrice: "",
-                  sellingPrice: "",
-                  quantity: "",
-                });
-              }}
+              onClick={resetForm}
             >
               Add Another Product
             </button>
@@ -160,11 +286,19 @@ function AddProduct() {
     );
   }
 
+  // ==========================================
+  // FORM
+  // ==========================================
+
   return (
-    <div>
+    <div className="add-product-page">
+
       <div className="page-header">
         <div>
-          <Link to="/products" className="back-link">
+          <Link
+            to="/products"
+            className="back-link"
+          >
             <ArrowLeft size={17} />
             Back to Products
           </Link>
@@ -172,31 +306,48 @@ function AddProduct() {
           <h1>Add Product</h1>
 
           <p className="page-description">
-            Add a new product to your clothing inventory.
+            Add a new product to your clothing
+            inventory.
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit}>
+      <form
+        onSubmit={handleSubmit}
+        className="add-product-form"
+      >
+
+        {/* ==================================
+            PRODUCT INFORMATION
+        ================================== */}
+
         <div className="form-grid">
+
           <div className="form-card">
+
             <div className="form-card-header">
               <div className="form-section-icon">
                 <Package size={20} />
               </div>
 
               <div>
-                <h2>Product Information</h2>
+                <h2>
+                  Product Information
+                </h2>
 
                 <p>
-                  Basic information about your product.
+                  Basic information about your
+                  product.
                 </p>
               </div>
             </div>
 
             <div className="form-fields">
+
               <div className="field full">
-                <label>Product Name *</label>
+                <label>
+                  Product Name *
+                </label>
 
                 <input
                   type="text"
@@ -209,7 +360,9 @@ function AddProduct() {
               </div>
 
               <div className="field">
-                <label>SKU *</label>
+                <label>
+                  SKU *
+                </label>
 
                 <input
                   type="text"
@@ -222,7 +375,9 @@ function AddProduct() {
               </div>
 
               <div className="field">
-                <label>Category *</label>
+                <label>
+                  Category *
+                </label>
 
                 <select
                   name="category"
@@ -230,85 +385,73 @@ function AddProduct() {
                   onChange={handleChange}
                   required
                 >
-                  <option value="">Select category</option>
-                  <option value="Saree">Saree</option>
-                  <option value="Kurti">Kurti</option>
-                  <option value="Shirt">Shirt</option>
-                  <option value="Pant">Pant</option>
-                  <option value="Lehenga">Lehenga</option>
-                  <option value="Suit">Suit</option>
-                  <option value="Other">Other</option>
+                  <option value="">
+                    Select category
+                  </option>
+
+                  <option value="Saree">
+                    Saree
+                  </option>
+
+                  <option value="Kurti">
+                    Kurti
+                  </option>
+
+                  <option value="Shirt">
+                    Shirt
+                  </option>
+
+                  <option value="Pant">
+                    Pant
+                  </option>
+
+                  <option value="Lehenga">
+                    Lehenga
+                  </option>
+
+                  <option value="Suit">
+                    Suit
+                  </option>
+
+                  <option value="Other">
+                    Other
+                  </option>
                 </select>
               </div>
 
-              <div className="field">
-                <label>Brand</label>
-
-                <input
-                  type="text"
-                  name="brand"
-                  placeholder="e.g. Kayaan"
-                  value={formData.brand}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="field">
-                <label>Design / Variety</label>
-
-                <input
-                  type="text"
-                  name="design"
-                  placeholder="e.g. K-103"
-                  value={formData.design}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="field">
-                <label>Color</label>
-
-                <input
-                  type="text"
-                  name="color"
-                  placeholder="e.g. Royal Blue"
-                  value={formData.color}
-                  onChange={handleChange}
-                />
-              </div>
-
-              <div className="field">
-                <label>Size</label>
-
-                <input
-                  type="text"
-                  name="size"
-                  placeholder="e.g. Free Size"
-                  value={formData.size}
-                  onChange={handleChange}
-                />
-              </div>
             </div>
           </div>
 
+
+          {/* ==================================
+              PRICING & INVENTORY
+          ================================== */}
+
           <div className="form-card">
+
             <div className="form-card-header">
               <div className="form-section-icon">
                 <QrCode size={20} />
               </div>
 
               <div>
-                <h2>Pricing & Inventory</h2>
+                <h2>
+                  Pricing & Inventory
+                </h2>
 
                 <p>
-                  Set pricing and available stock.
+                  Set pricing and available
+                  stock.
                 </p>
               </div>
             </div>
 
             <div className="form-fields">
+
               <div className="field">
-                <label>Purchase Price *</label>
+                <label>
+                  Purchase Price *
+                </label>
 
                 <div className="input-prefix">
                   <span>₹</span>
@@ -318,7 +461,9 @@ function AddProduct() {
                     name="purchasePrice"
                     placeholder="0"
                     min="0"
-                    value={formData.purchasePrice}
+                    value={
+                      formData.purchasePrice
+                    }
                     onChange={handleChange}
                     required
                   />
@@ -326,7 +471,9 @@ function AddProduct() {
               </div>
 
               <div className="field">
-                <label>Selling Price *</label>
+                <label>
+                  Selling Price *
+                </label>
 
                 <div className="input-prefix">
                   <span>₹</span>
@@ -336,7 +483,9 @@ function AddProduct() {
                     name="sellingPrice"
                     placeholder="0"
                     min="0"
-                    value={formData.sellingPrice}
+                    value={
+                      formData.sellingPrice
+                    }
                     onChange={handleChange}
                     required
                   />
@@ -344,37 +493,196 @@ function AddProduct() {
               </div>
 
               <div className="field full">
-                <label>Opening Quantity *</label>
+                <label>
+                  Quantity *
+                </label>
 
                 <input
                   type="number"
                   name="quantity"
-                  placeholder="Enter available quantity"
-                  min="0"
+                  placeholder="Enter quantity"
+                  min="1"
                   value={formData.quantity}
                   onChange={handleChange}
                   required
                 />
+
+                <small className="field-hint">
+                  Enter the total number of
+                  units you received.
+                </small>
               </div>
+
             </div>
 
             <div className="qr-info">
               <QrCode size={20} />
 
               <div>
-                <strong>QR Code will be generated automatically</strong>
+                <strong>
+                  QR Code will be generated
+                  automatically
+                </strong>
 
                 <p>
-                  The same QR can be attached to every unit of this
-                  SKU.
+                  The same QR code can be
+                  attached to every unit of
+                  this SKU.
                 </p>
               </div>
             </div>
+
           </div>
+
         </div>
 
+
+        {/* ==================================
+            UNIT DETAILS
+        ================================== */}
+
+        {variants.length > 0 && (
+          <div className="form-card unit-details-card">
+
+            <div className="form-card-header">
+              <div className="form-section-icon">
+                <Package size={20} />
+              </div>
+
+              <div>
+                <h2>
+                  Unit Details
+                </h2>
+
+                <p>
+                  Enter color and size for
+                  each individual unit.
+                </p>
+              </div>
+            </div>
+
+            <div className="unit-info-banner">
+              <div>
+                <strong>
+                  {variants.length} units
+                  created
+                </strong>
+
+                <span>
+                  Add the actual color and size
+                  of every piece.
+                </span>
+              </div>
+            </div>
+
+            <div className="unit-table">
+
+              <div className="unit-header">
+                <div>
+                  Unit
+                </div>
+
+                <div>
+                  Color
+                </div>
+
+                <div>
+                  Size
+                </div>
+              </div>
+
+              {variants.map(
+                (variant, index) => (
+                  <div
+                    className="unit-row"
+                    key={index}
+                  >
+
+                    <div className="unit-number">
+                      <span>
+                        {variant.unitNumber}
+                      </span>
+
+                      <div>
+                        <strong>
+                          Unit{" "}
+                          {
+                            variant.unitNumber
+                          }
+                        </strong>
+
+                        <small>
+                          SKU:{" "}
+                          {formData.sku ||
+                            "Not set"}
+                        </small>
+                      </div>
+                    </div>
+
+                    <div className="unit-field">
+                      <label>
+                        Color
+                      </label>
+
+                      <input
+                        type="text"
+                        placeholder="e.g. Royal Blue"
+                        value={
+                          variant.color
+                        }
+                        onChange={(e) =>
+                          handleVariantChange(
+                            index,
+                            "color",
+                            e.target.value
+                          )
+                        }
+                        required
+                      />
+                    </div>
+
+                    <div className="unit-field">
+                      <label>
+                        Size
+                      </label>
+
+                      <input
+                        type="text"
+                        placeholder="e.g. M / XL / Free Size"
+                        value={
+                          variant.size
+                        }
+                        onChange={(e) =>
+                          handleVariantChange(
+                            index,
+                            "size",
+                            e.target.value
+                          )
+                        }
+                        required
+                      />
+                    </div>
+
+                  </div>
+                )
+              )}
+
+            </div>
+
+          </div>
+        )}
+
+
+        {/* ==================================
+            ACTIONS
+        ================================== */}
+
         <div className="form-actions">
-          <Link to="/products" className="btn btn-secondary">
+
+          <Link
+            to="/products"
+            className="btn btn-secondary"
+          >
             Cancel
           </Link>
 
@@ -385,10 +693,15 @@ function AddProduct() {
           >
             <Save size={18} />
 
-            {loading ? "Creating Product..." : "Create Product"}
+            {loading
+              ? "Creating Product..."
+              : "Create Product"}
           </button>
+
         </div>
+
       </form>
+
     </div>
   );
 }

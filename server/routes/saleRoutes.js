@@ -8,8 +8,19 @@ const {
 
 const router = express.Router();
 
-router.post("/", createSale);
-router.get("/", getSales);
-router.get("/:id", getSaleById);
+router.post(
+  "/",
+  createSale
+);
+
+router.get(
+  "/",
+  getSales
+);
+
+router.get(
+  "/:id",
+  getSaleById
+);
 
 module.exports = router;

@@ -8,6 +8,23 @@ const saleItemSchema = new mongoose.Schema(
       required: true,
     },
 
+    variantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      required: true,
+    },
+
+    color: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    size: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
     name: {
       type: String,
       required: true,
@@ -23,11 +40,12 @@ const saleItemSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
+
     returnedQuantity: {
-  type: Number,
-  default: 0,
-  min: 0,
-},
+      type: Number,
+      default: 0,
+      min: 0,
+    },
 
     purchasePrice: {
       type: Number,
@@ -48,10 +66,9 @@ const saleItemSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
-    
   },
   {
-    _id: false,
+    _id: true,
   }
 );
 
@@ -95,10 +112,14 @@ const saleSchema = new mongoose.Schema(
     },
 
     status: {
-  type: String,
-  enum: ["COMPLETED", "RETURNED", "PARTIAL_RETURN"],
-  default: "COMPLETED",
-},
+      type: String,
+      enum: [
+        "COMPLETED",
+        "RETURNED",
+        "PARTIAL_RETURN",
+      ],
+      default: "COMPLETED",
+    },
   },
   {
     timestamps: true,

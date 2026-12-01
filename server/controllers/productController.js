@@ -1,7 +1,6 @@
 const Product = require("../models/Product");
 const generateQRCode = require("../utils/generateQRCode");
 
-
 // ==========================================
 // CREATE PRODUCT
 // ==========================================
@@ -12,14 +11,10 @@ const createProduct = async (req, res) => {
       name,
       sku,
       category,
-      brand,
-      design,
-      color,
-      size,
       purchasePrice,
       sellingPrice,
       quantity,
-      supplier,
+      variants,
       image,
     } = req.body;
 
@@ -29,12 +24,13 @@ const createProduct = async (req, res) => {
       !sku ||
       !category ||
       purchasePrice === undefined ||
-      sellingPrice === undefined
+      sellingPrice === undefined ||
+      quantity === undefined
     ) {
       return res.status(400).json({
         success: false,
         message:
-          "Name, SKU, category, purchase price and selling price are required",
+          "Name, SKU, category, purchase price, selling price and quantity are required",
       });
     }
 
@@ -52,22 +48,79 @@ const createProduct = async (req, res) => {
       });
     }
 
+    const productQuantity = Number(quantity);
+
+    if (
+      !Number.isInteger(productQuantity) ||
+      productQuantity < 1
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Quantity must be at least 1",
+      });
+    }
+
+    // ==========================================
+    // VALIDATE VARIANTS
+    // ==========================================
+
+    if (!Array.isArray(variants)) {
+      return res.status(400).json({
+        success: false,
+        message: "Unit details are required",
+      });
+    }
+
+    if (variants.length !== productQuantity) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Number of unit details must match the quantity",
+      });
+    }
+
+    for (let i = 0; i < variants.length; i++) {
+      const color = variants[i]?.color?.trim();
+      const size = variants[i]?.size?.trim();
+
+      if (!color || !size) {
+        return res.status(400).json({
+          success: false,
+          message:
+            `Color and size are required for Unit ${i + 1}`,
+        });
+      }
+    }
+
+    // ==========================================
+    // CREATE PRODUCT
+    // ==========================================
+
     const product = new Product({
       name: name.trim(),
+
       sku: normalizedSKU,
+
       category: category.trim(),
-      brand: brand?.trim() || "",
-      design: design?.trim() || "",
-      color: color?.trim() || "",
-      size: size?.trim() || "",
+
       purchasePrice: Number(purchasePrice),
+
       sellingPrice: Number(sellingPrice),
-      quantity: Number(quantity) || 0,
-      supplier: supplier || null,
+
+      quantity: productQuantity,
+
+      variants: variants.map((variant) => ({
+        color: variant.color.trim(),
+        size: variant.size.trim(),
+      })),
+
       image: image || null,
     });
 
-    // QR contains only product ID
+    // ==========================================
+    // GENERATE QR
+    // ==========================================
+
     const qrData = `PRODUCT:${product._id}`;
 
     const qrCode = await generateQRCode(qrData);
@@ -82,6 +135,8 @@ const createProduct = async (req, res) => {
       product,
     });
   } catch (error) {
+    console.error("CREATE PRODUCT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to create product",
@@ -125,17 +180,10 @@ const getProducts = async (req, res) => {
             $options: "i",
           },
         },
-        {
-          brand: {
-            $regex: searchValue,
-            $options: "i",
-          },
-        },
       ];
     }
 
     const products = await Product.find(filter)
-      .populate("supplier", "name phone")
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
@@ -144,6 +192,8 @@ const getProducts = async (req, res) => {
       products,
     });
   } catch (error) {
+    console.error("GET PRODUCTS ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch products",
@@ -162,7 +212,7 @@ const getProductById = async (req, res) => {
     const product = await Product.findOne({
       _id: req.params.id,
       isActive: true,
-    }).populate("supplier", "name phone");
+    });
 
     if (!product) {
       return res.status(404).json({
@@ -176,6 +226,8 @@ const getProductById = async (req, res) => {
       product,
     });
   } catch (error) {
+    console.error("GET PRODUCT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to fetch product",
@@ -207,106 +259,328 @@ const updateProduct = async (req, res) => {
       name,
       sku,
       category,
-      brand,
-      design,
-      color,
-      size,
       purchasePrice,
       sellingPrice,
-      supplier,
+      variants,
       image,
     } = req.body;
 
-    // SKU change validation
-    if (sku !== undefined) {
-      const normalizedSKU = sku.trim().toUpperCase();
+    // ==========================================
+    // BASIC FIELDS
+    // ==========================================
 
-      const duplicateSKU = await Product.findOne({
-        sku: normalizedSKU,
-        _id: {
-          $ne: product._id,
-        },
-      });
+    if (name !== undefined) {
+      if (!name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Product name is required",
+        });
+      }
+
+      product.name = name.trim();
+    }
+
+    if (category !== undefined) {
+      if (!category.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Category is required",
+        });
+      }
+
+      product.category = category.trim();
+    }
+
+    // ==========================================
+    // SKU
+    // ==========================================
+
+    if (sku !== undefined) {
+      const normalizedSKU =
+        sku.trim().toUpperCase();
+
+      if (!normalizedSKU) {
+        return res.status(400).json({
+          success: false,
+          message: "SKU is required",
+        });
+      }
+
+      const duplicateSKU =
+        await Product.findOne({
+          sku: normalizedSKU,
+          _id: {
+            $ne: product._id,
+          },
+        });
 
       if (duplicateSKU) {
         return res.status(409).json({
           success: false,
-          message: "Another product already uses this SKU",
+          message:
+            "Another product already uses this SKU",
         });
       }
 
       product.sku = normalizedSKU;
     }
 
-    if (name !== undefined) {
-      product.name = name.trim();
-    }
+    // ==========================================
+    // PURCHASE PRICE
+    // ==========================================
 
-    if (category !== undefined) {
-      product.category = category.trim();
-    }
+    if (
+      purchasePrice !== undefined
+    ) {
+      const price =
+        Number(purchasePrice);
 
-    if (brand !== undefined) {
-      product.brand = brand.trim();
-    }
-
-    if (design !== undefined) {
-      product.design = design.trim();
-    }
-
-    if (color !== undefined) {
-      product.color = color.trim();
-    }
-
-    if (size !== undefined) {
-      product.size = size.trim();
-    }
-
-    if (purchasePrice !== undefined) {
-      const price = Number(purchasePrice);
-
-      if (price < 0) {
+      if (
+        !Number.isFinite(price) ||
+        price < 0
+      ) {
         return res.status(400).json({
           success: false,
-          message: "Purchase price cannot be negative",
+          message:
+            "Purchase price must be a valid positive number",
         });
       }
 
-      product.purchasePrice = price;
+      product.purchasePrice =
+        price;
     }
 
-    if (sellingPrice !== undefined) {
-      const price = Number(sellingPrice);
+    // ==========================================
+    // SELLING PRICE
+    // ==========================================
 
-      if (price < 0) {
+    if (
+      sellingPrice !== undefined
+    ) {
+      const price =
+        Number(sellingPrice);
+
+      if (
+        !Number.isFinite(price) ||
+        price < 0
+      ) {
         return res.status(400).json({
           success: false,
-          message: "Selling price cannot be negative",
+          message:
+            "Selling price must be a valid positive number",
         });
       }
 
-      product.sellingPrice = price;
+      product.sellingPrice =
+        price;
     }
 
-    if (supplier !== undefined) {
-      product.supplier = supplier || null;
-    }
+    // ==========================================
+    // IMAGE
+    // ==========================================
 
     if (image !== undefined) {
-      product.image = image || null;
+      product.image =
+        image || null;
+    }
+
+    // ==========================================
+    // VARIANTS
+    // ==========================================
+
+    if (variants !== undefined) {
+      if (!Array.isArray(variants)) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Unit details must be an array",
+        });
+      }
+
+      if (variants.length < 1) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "At least one unit is required",
+        });
+      }
+
+      // ----------------------------------------
+      // Existing variant IDs
+      // ----------------------------------------
+
+      const existingVariants =
+        product.variants;
+
+      const existingVariantMap =
+        new Map();
+
+      existingVariants.forEach(
+        (variant) => {
+          existingVariantMap.set(
+            variant._id.toString(),
+            variant
+          );
+        }
+      );
+
+      // ----------------------------------------
+      // Track incoming IDs
+      // ----------------------------------------
+
+      const incomingVariantIds =
+        new Set();
+
+      const updatedVariants = [];
+
+      // ----------------------------------------
+      // Process incoming variants
+      // ----------------------------------------
+
+      for (
+        let i = 0;
+        i < variants.length;
+        i++
+      ) {
+        const incoming =
+          variants[i];
+
+        const color =
+          incoming?.color?.trim();
+
+        const size =
+          incoming?.size?.trim();
+
+        if (!color || !size) {
+          return res.status(400).json({
+            success: false,
+            message:
+              `Color and size are required for Unit ${
+                i + 1
+              }`,
+          });
+        }
+
+        // Existing unit
+        if (incoming._id) {
+          const existing =
+            existingVariantMap.get(
+              incoming._id.toString()
+            );
+
+          if (!existing) {
+            return res.status(400).json({
+              success: false,
+              message:
+                `Invalid variant ID for Unit ${
+                  i + 1
+                }`,
+            });
+          }
+
+          const variantId =
+            existing._id.toString();
+
+          if (
+            incomingVariantIds.has(
+              variantId
+            )
+          ) {
+            return res.status(400).json({
+              success: false,
+              message:
+                "Duplicate unit detected",
+            });
+          }
+
+          incomingVariantIds.add(
+            variantId
+          );
+
+          // Preserve original status
+          updatedVariants.push({
+            _id: existing._id,
+            color,
+            size,
+
+            status:
+              existing.status,
+          });
+        } else {
+          // ------------------------------------
+          // New unit
+          // ------------------------------------
+
+          updatedVariants.push({
+            color,
+            size,
+            status: "AVAILABLE",
+          });
+        }
+      }
+
+      // ========================================
+      // SOLD UNITS CANNOT BE REMOVED
+      // ========================================
+
+      for (
+        const existing of existingVariants
+      ) {
+        if (
+          existing.status === "SOLD"
+        ) {
+          const stillExists =
+            incomingVariantIds.has(
+              existing._id.toString()
+            );
+
+          if (!stillExists) {
+            return res.status(400).json({
+              success: false,
+              message:
+                `Sold unit ${existing.color} / ${existing.size} cannot be removed`,
+            });
+          }
+        }
+      }
+
+      // ========================================
+      // SAVE VARIANTS
+      // ========================================
+
+      product.variants =
+        updatedVariants;
+
+      // ========================================
+      // AVAILABLE STOCK
+      // ========================================
+
+      product.quantity =
+        updatedVariants.filter(
+          (variant) =>
+            variant.status ===
+            "AVAILABLE"
+        ).length;
     }
 
     await product.save();
 
     return res.status(200).json({
       success: true,
-      message: "Product updated successfully",
+      message:
+        "Product updated successfully",
       product,
     });
   } catch (error) {
+    console.error(
+      "UPDATE PRODUCT ERROR:",
+      error
+    );
+
     return res.status(500).json({
       success: false,
-      message: "Failed to update product",
+      message:
+        "Failed to update product",
       error: error.message,
     });
   }
@@ -314,7 +588,7 @@ const updateProduct = async (req, res) => {
 
 
 // ==========================================
-// DELETE PRODUCT - SOFT DELETE
+// DELETE PRODUCT - PERMANENT DELETE
 // ==========================================
 
 const deleteProduct = async (req, res) => {
@@ -330,22 +604,15 @@ const deleteProduct = async (req, res) => {
       });
     }
 
-    if (!product.isActive) {
-      return res.status(400).json({
-        success: false,
-        message: "Product is already deleted",
-      });
-    }
-
-    product.isActive = false;
-
-    await product.save();
+    await Product.findByIdAndDelete(req.params.id);
 
     return res.status(200).json({
       success: true,
-      message: "Product deleted successfully",
+      message: "Product permanently deleted",
     });
   } catch (error) {
+    console.error("DELETE PRODUCT ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to delete product",
@@ -387,6 +654,8 @@ const getProductQR = async (req, res) => {
       qrCode: product.qrCode,
     });
   } catch (error) {
+    console.error("GET PRODUCT QR ERROR:", error);
+
     return res.status(500).json({
       success: false,
       message: "Failed to generate product QR",

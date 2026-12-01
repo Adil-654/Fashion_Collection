@@ -10,6 +10,7 @@ import Inventory from "./pages/Inventory";
 import ScanAndSell from "./pages/ScanAndSell";
 import Sales from "./pages/Sales";
 import Returns from "./pages/Returns";
+import EditProduct from "./pages/EditProduct";
 
 function App() {
   return (
@@ -29,6 +30,11 @@ function App() {
           <Route path="sales" element={<Sales />} />
 
           <Route path="returns" element={<Returns />} />
+
+          <Route
+  path="/products/:id/edit"
+  element={<EditProduct />}
+/>
         </Route>
       </Routes>
     </BrowserRouter>

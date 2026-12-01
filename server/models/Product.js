@@ -1,5 +1,30 @@
 const mongoose = require("mongoose");
 
+const variantSchema = new mongoose.Schema(
+  {
+    color: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    size: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    status: {
+      type: String,
+      enum: ["AVAILABLE", "SOLD"],
+      default: "AVAILABLE",
+    },
+  },
+  {
+    _id: true,
+  }
+);
+
 const productSchema = new mongoose.Schema(
   {
     name: {
@@ -22,26 +47,6 @@ const productSchema = new mongoose.Schema(
       trim: true,
     },
 
-    brand: {
-      type: String,
-      trim: true,
-    },
-
-    design: {
-      type: String,
-      trim: true,
-    },
-
-    color: {
-      type: String,
-      trim: true,
-    },
-
-    size: {
-      type: String,
-      trim: true,
-    },
-
     purchasePrice: {
       type: Number,
       required: true,
@@ -61,9 +66,9 @@ const productSchema = new mongoose.Schema(
       default: 0,
     },
 
-    supplier: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Supplier",
+    variants: {
+      type: [variantSchema],
+      default: [],
     },
 
     image: {
