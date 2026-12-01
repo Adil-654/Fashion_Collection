@@ -24,9 +24,12 @@ function ProductDetails() {
       try {
         const response = await api.get(`/products/${id}`);
 
-        setProduct(
-          response.data.product || response.data
-        );
+        const productData =
+          response.data.product || response.data;
+
+        console.log("PRODUCT DETAILS:", productData);
+
+        setProduct(productData);
       } catch (error) {
         console.error(
           "Failed to fetch product:",
@@ -73,32 +76,68 @@ function ProductDetails() {
   }
 
   // ==========================================
-  // STOCK CALCULATIONS
+  // CATEGORY
   // ==========================================
 
-  const variants = product.variants || [];
+  const category = String(
+    product.category || ""
+  )
+    .trim()
+    .toLowerCase();
 
-  const availableVariants =
-    variants.filter(
-      (variant) =>
-        variant.status !== "SOLD"
-    );
-
-  const soldVariants =
-    variants.filter(
-      (variant) =>
-        variant.status === "SOLD"
-    );
-
-  const availableStock =
-    availableVariants.length;
-
-  const totalUnits = variants.length;
-
-  const soldUnits = soldVariants.length;
+  const isSaree = category === "saree";
 
   // ==========================================
-  // PROFIT
+  // VARIANTS
+  // ==========================================
+
+  const variants = Array.isArray(
+    product.variants
+  )
+    ? product.variants
+    : [];
+
+  // ==========================================
+  // STOCK
+  // ==========================================
+
+  /*
+    IMPORTANT:
+
+    product.quantity is the source of truth
+    for current available stock.
+
+    Example:
+    quantity = 4
+
+    Even if variants are missing or their
+    status is not correctly populated,
+    available stock should still show 4.
+  */
+
+  const availableStock = Math.max(
+    0,
+    Number(product.quantity || 0)
+  );
+
+  // Sold units are calculated from SOLD variants.
+  const soldUnits = variants.filter(
+    (variant) =>
+      String(variant.status || "")
+        .toUpperCase() === "SOLD"
+  ).length;
+
+  /*
+    Total units = available stock + sold units
+
+    This is more reliable than variants.length
+    because quantity represents available stock.
+  */
+  const totalUnits =
+    availableStock + soldUnits;
+
+  // ==========================================
+  // PRICING
   // ==========================================
 
   const purchasePrice =
@@ -124,7 +163,8 @@ function ProductDetails() {
 
     link.href = product.qrCode;
 
-    link.download = `${product.sku}-qr.png`;
+    link.download =
+      `${product.sku}-qr.png`;
 
     document.body.appendChild(link);
 
@@ -133,14 +173,21 @@ function ProductDetails() {
     document.body.removeChild(link);
   };
 
+  // ==========================================
+  // RENDER
+  // ==========================================
+
   return (
     <div>
+
       {/* ====================================== */}
       {/* PAGE HEADER */}
       {/* ====================================== */}
 
       <div className="page-header">
+
         <div>
+
           <Link
             to="/products"
             className="back-link"
@@ -149,12 +196,15 @@ function ProductDetails() {
             Back to Products
           </Link>
 
-          <h1>{product.name}</h1>
+          <h1>
+            {product.name}
+          </h1>
 
           <p className="page-description">
             Product details and inventory
             information.
           </p>
+
         </div>
 
         <Link
@@ -164,6 +214,7 @@ function ProductDetails() {
           <Edit size={17} />
           Edit Product
         </Link>
+
       </div>
 
       {/* ====================================== */}
@@ -179,6 +230,7 @@ function ProductDetails() {
         <div className="details-card product-overview">
 
           <div className="large-product-image">
+
             {product.image ? (
               <img
                 src={product.image}
@@ -187,6 +239,7 @@ function ProductDetails() {
             ) : (
               <Package size={55} />
             )}
+
           </div>
 
           <div className="product-main-info">
@@ -195,7 +248,9 @@ function ProductDetails() {
               {product.category}
             </span>
 
-            <h2>{product.name}</h2>
+            <h2>
+              {product.name}
+            </h2>
 
             <p className="product-brand">
               SKU: {product.sku}
@@ -206,7 +261,9 @@ function ProductDetails() {
             <div className="product-meta">
 
               <div>
-                <span>SKU</span>
+                <span>
+                  SKU
+                </span>
 
                 <strong>
                   {product.sku}
@@ -214,7 +271,9 @@ function ProductDetails() {
               </div>
 
               <div>
-                <span>Available Stock</span>
+                <span>
+                  Available Stock
+                </span>
 
                 <strong>
                   {availableStock}
@@ -222,7 +281,9 @@ function ProductDetails() {
               </div>
 
               <div>
-                <span>Total Units</span>
+                <span>
+                  Total Units
+                </span>
 
                 <strong>
                   {totalUnits}
@@ -230,7 +291,9 @@ function ProductDetails() {
               </div>
 
               <div>
-                <span>Sold Units</span>
+                <span>
+                  Sold Units
+                </span>
 
                 <strong>
                   {soldUnits}
@@ -238,7 +301,9 @@ function ProductDetails() {
               </div>
 
             </div>
+
           </div>
+
         </div>
 
         {/* ==================================== */}
@@ -248,13 +313,17 @@ function ProductDetails() {
         <div className="details-card">
 
           <div className="card-header">
+
             <div>
-              <h2>Pricing</h2>
+              <h2>
+                Pricing
+              </h2>
 
               <p>
                 Current product pricing
               </p>
             </div>
+
           </div>
 
           <div className="pricing-list">
@@ -301,6 +370,7 @@ function ProductDetails() {
             </div>
 
           </div>
+
         </div>
 
         {/* ==================================== */}
@@ -312,12 +382,16 @@ function ProductDetails() {
           <div className="card-header">
 
             <div>
-              <h2>Product QR</h2>
+
+              <h2>
+                Product QR
+              </h2>
 
               <p>
                 Scan this QR to identify
                 the product.
               </p>
+
             </div>
 
             <QrCode size={22} />
@@ -325,6 +399,7 @@ function ProductDetails() {
           </div>
 
           {product.qrCode ? (
+
             <div className="product-qr">
 
               <img
@@ -340,19 +415,25 @@ function ProductDetails() {
               </button>
 
             </div>
+
           ) : (
+
             <div className="table-state">
+
               <p>
                 QR code is not available.
               </p>
+
             </div>
+
           )}
 
         </div>
+
       </div>
 
       {/* ====================================== */}
-      {/* VARIANTS / PHYSICAL UNITS */}
+      {/* PRODUCT UNITS */}
       {/* ====================================== */}
 
       <div
@@ -365,24 +446,37 @@ function ProductDetails() {
         <div className="card-header">
 
           <div>
-            <h2>Product Units</h2>
+
+            <h2>
+              Product Units
+            </h2>
 
             <p>
-              Color and size of each physical
-              unit.
+              {isSaree
+                ? "Color and status of each physical unit."
+                : "Color, size and status of each physical unit."}
             </p>
+
           </div>
 
           <div>
+
             <strong>
               {availableStock} Available
             </strong>
+
           </div>
 
         </div>
 
+        {/* ==================================== */}
+        {/* NO VARIANT DETAILS */}
+        {/* ==================================== */}
+
         {variants.length === 0 ? (
+
           <div className="table-state">
+
             <div className="empty-icon">
               <Package size={28} />
             </div>
@@ -392,90 +486,199 @@ function ProductDetails() {
             </h3>
 
             <p>
-              No color or size information
-              is available for this product.
+              {isSaree
+                ? "No color information is available for this product."
+                : "No color or size information is available for this product."}
             </p>
+
+            {/* SHOW STOCK EVEN IF VARIANT DETAILS ARE MISSING */}
+
+            {availableStock > 0 && (
+              <div
+                style={{
+                  marginTop: "12px",
+                  fontWeight: "600",
+                  color: "#16803c",
+                }}
+              >
+                {availableStock} units available
+                in stock.
+              </div>
+            )}
+
           </div>
+
         ) : (
+
           <div className="table-wrapper">
 
             <table className="products-table">
 
               <thead>
+
                 <tr>
-                  <th>UNIT</th>
-                  <th>COLOR</th>
-                  <th>SIZE</th>
-                  <th>STATUS</th>
+
+                  <th>
+                    UNIT
+                  </th>
+
+                  <th>
+                    COLOR
+                  </th>
+
+                  {/* SIZE ONLY FOR NON-SAREE */}
+
+                  {!isSaree && (
+                    <th>
+                      SIZE
+                    </th>
+                  )}
+
+                  <th>
+                    STATUS
+                  </th>
+
                 </tr>
+
               </thead>
 
-              <tbody>
-                {variants.map(
-                  (variant, index) => {
+             <tbody>
 
-                    const isSold =
-                      variant.status ===
-                      "SOLD";
+  {variants.length > 0 ? (
 
-                    return (
-                      <tr
-                        key={
-                          variant._id ||
-                          index
-                        }
-                      >
+    [
+      // AVAILABLE FIRST
+      ...variants.filter(
+        (variant) =>
+          String(variant.status || "")
+            .trim()
+            .toUpperCase() === "AVAILABLE"
+      ),
 
-                        <td>
-                          <strong>
-                            Unit {index + 1}
-                          </strong>
-                        </td>
+      // SOLD AFTER
+      ...variants.filter(
+        (variant) =>
+          String(variant.status || "")
+            .trim()
+            .toUpperCase() === "SOLD"
+      ),
 
-                        <td>
-                          <span>
-                            {variant.color}
-                          </span>
-                        </td>
+      // Any unexpected status at the end
+      ...variants.filter(
+        (variant) => {
+          const status =
+            String(variant.status || "")
+              .trim()
+              .toUpperCase();
 
-                        <td>
-                          <span>
-                            {variant.size}
-                          </span>
-                        </td>
+          return (
+            status !== "AVAILABLE" &&
+            status !== "SOLD"
+          );
+        }
+      ),
+    ].map((variant, index) => {
 
-                        <td>
-                          {isSold ? (
-                            <span
-                              className="stock-badge stock-danger"
-                            >
-                              <XCircle
-                                size={14}
-                              />
-                              Sold
-                            </span>
-                          ) : (
-                            <span
-                              className="stock-badge stock-success"
-                            >
-                              <CheckCircle
-                                size={14}
-                              />
-                              Available
-                            </span>
-                          )}
-                        </td>
+      const status =
+        String(variant.status || "")
+          .trim()
+          .toUpperCase();
 
-                      </tr>
-                    );
-                  }
-                )}
-              </tbody>
+      const isSold = status === "SOLD";
+
+      return (
+        <tr
+          key={
+            variant._id ||
+            index
+          }
+        >
+
+          {/* UNIT */}
+
+          <td>
+            <strong>
+              Unit {index + 1}
+            </strong>
+          </td>
+
+          {/* COLOR */}
+
+          <td>
+            <span>
+              {variant.color || "-"}
+            </span>
+          </td>
+
+          {/* SIZE ONLY FOR NON-SAREE */}
+
+          {!isSaree && (
+            <td>
+              <span>
+                {variant.size || "-"}
+              </span>
+            </td>
+          )}
+
+          {/* STATUS */}
+
+          <td>
+
+            {isSold ? (
+
+              <span
+                className="stock-badge stock-danger"
+              >
+                <XCircle size={14} />
+                Sold
+              </span>
+
+            ) : (
+
+              <span
+                className="stock-badge stock-success"
+              >
+                <CheckCircle size={14} />
+                Available
+              </span>
+
+            )}
+
+          </td>
+
+        </tr>
+      );
+
+    })
+
+  ) : (
+
+    <tr>
+
+      <td
+        colSpan={isSaree ? 3 : 4}
+        style={{
+          textAlign: "center",
+          padding: "30px",
+        }}
+      >
+        No product units found.
+      </td>
+
+    </tr>
+
+  )}
+
+</tbody>
 
             </table>
+
           </div>
+
         )}
+
       </div>
+
     </div>
   );
 }

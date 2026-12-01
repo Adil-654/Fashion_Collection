@@ -8,6 +8,12 @@ const returnItemSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Exact physical unit returned
+    variantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      required: true,
+    },
+
     name: {
       type: String,
       required: true,
@@ -89,4 +95,5 @@ const returnSchema = new mongoose.Schema(
   }
 );
 
-module.exports = mongoose.model("Return", returnSchema);
+module.exports =
+  mongoose.model("Return", returnSchema);

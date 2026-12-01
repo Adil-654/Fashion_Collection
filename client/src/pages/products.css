@@ -1,23 +1,24 @@
-/* =========================
-   DELETE OVERLAY
-========================= */
+/* =========================================================
+   DELETE MODAL OVERLAY
+========================================================= */
 
 .delete-overlay {
   position: fixed;
   inset: 0;
-
-  background: rgba(15, 23, 42, 0.48);
+  z-index: 99999;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
-  z-index: 9999;
-  padding: 20px;
+  padding: 24px;
 
-  backdrop-filter: blur(3px);
+  background: rgba(15, 23, 42, 0.58);
 
-  animation: deleteOverlayIn 0.15s ease-out;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+
+  animation: deleteOverlayIn 0.18s ease-out;
 }
 
 @keyframes deleteOverlayIn {
@@ -30,34 +31,37 @@
   }
 }
 
-/* =========================
-   DELETE MODAL
-========================= */
+
+/* =========================================================
+   MODAL
+========================================================= */
 
 .delete-modal {
   position: relative;
 
   width: 100%;
-  max-width: 430px;
+  max-width: 420px;
 
   background: #ffffff;
 
-  border-radius: 16px;
+  border-radius: 18px;
 
-  padding: 32px;
+  padding: 28px;
+
+  border: 1px solid #eeeeee;
 
   box-shadow:
-    0 24px 70px rgba(15, 23, 42, 0.22);
+    0 30px 80px rgba(15, 23, 42, 0.24);
 
-  text-align: center;
+  text-align: left;
 
-  animation: deleteModalIn 0.18s ease-out;
+  animation: deleteModalIn 0.2s ease-out;
 }
 
 @keyframes deleteModalIn {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(12px) scale(0.97);
   }
 
   to {
@@ -66,9 +70,10 @@
   }
 }
 
-/* =========================
+
+/* =========================================================
    CLOSE BUTTON
-========================= */
+========================================================= */
 
 .delete-close {
   position: absolute;
@@ -81,24 +86,28 @@
 
   border: none;
 
-  background: transparent;
+  border-radius: 8px;
+
+  background: #f5f5f5;
+
+  color: #666666;
 
   display: flex;
   align-items: center;
   justify-content: center;
 
-  color: #64748b;
-
   cursor: pointer;
 
-  border-radius: 8px;
-
-  transition: 0.2s ease;
+  transition: all 0.2s ease;
 }
 
 .delete-close:hover {
-  background: #f1f5f9;
-  color: #111827;
+  background: #eeeeee;
+  color: #111111;
+}
+
+.delete-close:active {
+  transform: scale(0.94);
 }
 
 .delete-close:disabled {
@@ -106,19 +115,22 @@
   cursor: not-allowed;
 }
 
-/* =========================
+
+/* =========================================================
    DELETE ICON
-========================= */
+========================================================= */
 
 .delete-icon {
   width: 58px;
   height: 58px;
 
-  margin: 0 auto 18px;
+  margin-bottom: 18px;
 
   border-radius: 50%;
 
   background: #fff1f2;
+
+  border: 1px solid #ffd9dc;
 
   color: #d71920;
 
@@ -127,153 +139,195 @@
   justify-content: center;
 }
 
-/* =========================
-   HEADING
-========================= */
 
-.delete-modal h2 {
-  margin: 0 0 10px;
+/* =========================================================
+   CONTENT
+========================================================= */
 
-  font-size: 21px;
-  font-weight: 700;
-
-  color: #171717;
+.delete-content {
+  padding-right: 20px;
 }
 
-/* =========================
-   DESCRIPTION
-========================= */
-
-.delete-modal > p {
+.delete-content h2 {
   margin: 0;
 
-  color: #737373;
+  font-size: 21px;
 
-  font-size: 14px;
+  line-height: 1.3;
 
-  line-height: 1.6;
+  font-weight: 700;
+
+  color: #171717;
 }
 
-.delete-modal > p strong {
+.delete-content p {
+  margin: 8px 0 0;
+
+  font-size: 13px;
+
+  line-height: 1.6;
+
+  color: #737373;
+}
+
+.delete-content p strong {
   color: #171717;
+
   font-weight: 700;
 }
 
-/* =========================
-   PRODUCT INFO
-========================= */
+
+/* =========================================================
+   PRODUCT INFORMATION
+========================================================= */
 
 .delete-product-info {
+  margin-top: 20px;
+
   display: grid;
+
   grid-template-columns: 1fr 1fr;
 
   gap: 10px;
+}
 
-  margin-top: 20px;
+.delete-info-item {
+  min-width: 0;
 
-  padding: 13px;
+  padding: 12px 13px;
 
   background: #fafafa;
 
   border: 1px solid #eeeeee;
 
-  border-radius: 10px;
+  border-radius: 9px;
 
-  text-align: left;
-}
-
-.delete-product-info div {
   display: flex;
+
   flex-direction: column;
 
-  gap: 4px;
+  gap: 5px;
 }
 
-.delete-product-info span {
-  font-size: 11px;
-
-  color: #737373;
-
-  text-transform: uppercase;
-
-  letter-spacing: 0.04em;
-
-  font-weight: 600;
+.delete-info-item:last-child {
+  grid-column: 1 / -1;
 }
 
-.delete-product-info strong {
+.delete-info-item span {
+  font-size: 9px;
+
+  font-weight: 700;
+
+  letter-spacing: 0.07em;
+
+  color: #999999;
+}
+
+.delete-info-item strong {
   font-size: 13px;
 
-  color: #171717;
+  font-weight: 700;
 
-  word-break: break-word;
+  color: #222222;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  white-space: nowrap;
 }
 
-/* =========================
+
+/* =========================================================
    WARNING
-========================= */
+========================================================= */
 
 .delete-warning {
+  margin-top: 13px;
+
+  padding: 12px 13px;
+
   display: flex;
 
   align-items: flex-start;
 
   gap: 9px;
 
-  margin-top: 14px;
-
-  padding: 12px 13px;
-
   background: #fff8f8;
 
-  border: 1px solid #f5d0d2;
+  border: 1px solid #f1d1d3;
 
   border-radius: 9px;
 
   text-align: left;
-
-  color: #b9141a;
-
-  font-size: 12px;
-
-  line-height: 1.5;
 }
 
 .delete-warning svg {
   flex-shrink: 0;
 
+  width: 16px;
+  height: 16px;
+
   margin-top: 1px;
+
+  color: #d71920;
+}
+
+.delete-warning div {
+  display: flex;
+
+  flex-direction: column;
+
+  gap: 2px;
+}
+
+.delete-warning strong {
+  color: #b9141a;
+
+  font-size: 11px;
+
+  font-weight: 700;
 }
 
 .delete-warning span {
   color: #737373;
+
+  font-size: 11px;
+
+  line-height: 1.5;
 }
 
-/* =========================
+
+/* =========================================================
    ACTIONS
-========================= */
+========================================================= */
 
 .delete-actions {
-  display: flex;
+  display: grid;
+
+  grid-template-columns: 1fr 1fr;
 
   gap: 10px;
 
-  margin-top: 24px;
+  margin-top: 22px;
 }
+
+
+/* =========================================================
+   BUTTONS
+========================================================= */
 
 .delete-cancel,
 .delete-confirm {
-  flex: 1;
-
-  height: 44px;
+  height: 43px;
 
   border-radius: 8px;
 
-  font-size: 13px;
+  font-family: inherit;
 
-  font-weight: 600;
+  font-size: 12px;
 
-  cursor: pointer;
+  font-weight: 700;
 
   display: flex;
 
@@ -283,13 +337,18 @@
 
   gap: 7px;
 
+  cursor: pointer;
+
   transition: all 0.2s ease;
 }
 
-/* Cancel */
+
+/* =========================================================
+   CANCEL
+========================================================= */
 
 .delete-cancel {
-  border: 1px solid #e2e2e2;
+  border: 1px solid #dddddd;
 
   background: #ffffff;
 
@@ -299,10 +358,23 @@
 .delete-cancel:hover {
   background: #f7f7f7;
 
-  border-color: #d6d6d6;
+  border-color: #cccccc;
 }
 
-/* Confirm */
+.delete-cancel:active {
+  transform: translateY(1px);
+}
+
+.delete-cancel:disabled {
+  opacity: 0.55;
+
+  cursor: not-allowed;
+}
+
+
+/* =========================================================
+   DELETE
+========================================================= */
 
 .delete-confirm {
   border: 1px solid #d71920;
@@ -310,30 +382,42 @@
   background: #d71920;
 
   color: #ffffff;
+
+  box-shadow:
+    0 4px 12px rgba(215, 25, 32, 0.18);
 }
 
 .delete-confirm:hover {
   background: #b9141a;
 
   border-color: #b9141a;
+
+  box-shadow:
+    0 6px 16px rgba(215, 25, 32, 0.22);
 }
 
-.delete-confirm:disabled,
-.delete-cancel:disabled {
+.delete-confirm:active {
+  transform: translateY(1px);
+}
+
+.delete-confirm:disabled {
   opacity: 0.6;
 
   cursor: not-allowed;
+
+  box-shadow: none;
 }
 
-/* =========================
-   DELETE LOADER
-========================= */
+
+/* =========================================================
+   LOADER
+========================================================= */
 
 .delete-spinner {
   width: 14px;
   height: 14px;
 
-  border: 2px solid rgba(255, 255, 255, 0.4);
+  border: 2px solid rgba(255, 255, 255, 0.35);
 
   border-top-color: #ffffff;
 
@@ -348,31 +432,42 @@
   }
 }
 
-/* =========================
+
+/* =========================================================
    MOBILE
-========================= */
+========================================================= */
 
 @media (max-width: 480px) {
   .delete-overlay {
-    padding: 16px;
+    padding: 15px;
   }
 
   .delete-modal {
-    padding: 28px 20px 22px;
+    max-width: 100%;
 
-    border-radius: 14px;
+    padding: 25px 20px 20px;
+
+    border-radius: 15px;
+  }
+
+  .delete-icon {
+    width: 55px;
+    height: 55px;
+  }
+
+  .delete-content h2 {
+    font-size: 20px;
   }
 
   .delete-product-info {
     grid-template-columns: 1fr;
   }
 
-  .delete-actions {
-    flex-direction: column;
+  .delete-info-item:last-child {
+    grid-column: auto;
   }
 
-  .delete-cancel,
-  .delete-confirm {
-    width: 100%;
+  .delete-actions {
+    grid-template-columns: 1fr;
   }
 }

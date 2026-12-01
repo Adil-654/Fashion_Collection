@@ -161,20 +161,92 @@ function ScanAndSell() {
   };
 
   // ==========================================
+  // CHECK IF SAREE
+  // ==========================================
+
+  const isSaree =
+    selectedProduct?.category
+      ?.trim()
+      .toLowerCase() === "saree";
+
+  // ==========================================
   // OPEN VARIANT SELECTOR
   // ==========================================
 
-  const openVariantSelector = (
-    product,
-    variants = []
-  ) => {
+  // ==========================================
+// OPEN VARIANT SELECTOR
+// ==========================================
+
+const openVariantSelector = async (
+  product,
+  variants = []
+) => {
+  try {
+    // ----------------------------------------
+    // CLEAR OLD MESSAGE
+    // ----------------------------------------
+
+    setMessage("");
+
+    // ----------------------------------------
+    // FIRST USE VARIANTS ALREADY AVAILABLE
+    // ----------------------------------------
+
+    let productVariants = Array.isArray(
+      variants
+    )
+      ? variants
+      : [];
+
+    // ----------------------------------------
+    // IF SEARCH API DID NOT RETURN VARIANTS,
+    // FETCH FULL PRODUCT DETAILS
+    // ----------------------------------------
+
+    if (
+      productVariants.length === 0 &&
+      Number(product.quantity || 0) > 0
+    ) {
+      const response =
+        await api.get(
+          `/products/${product._id}`
+        );
+
+      const fullProduct =
+        response.data.product;
+
+      if (fullProduct) {
+        product = fullProduct;
+
+        productVariants =
+          Array.isArray(
+            fullProduct.variants
+          )
+            ? fullProduct.variants
+            : [];
+      }
+    }
+
+    // ----------------------------------------
+    // GET AVAILABLE VARIANTS
+    // ----------------------------------------
+
     const available =
-      variants.filter(
+      productVariants.filter(
         (variant) =>
-          variant.status === "AVAILABLE"
+          String(
+            variant.status || ""
+          ).toUpperCase() ===
+          "AVAILABLE"
       );
 
-    if (available.length === 0) {
+    // ----------------------------------------
+    // REAL STOCK CHECK
+    // ----------------------------------------
+
+    if (
+      available.length === 0
+    ) {
       showMessage(
         "This product is out of stock.",
         "error"
@@ -183,7 +255,16 @@ function ScanAndSell() {
       return;
     }
 
-    setSelectedProduct(product);
+    // ----------------------------------------
+    // PRODUCT IS AVAILABLE
+    // CLEAR OLD ERROR
+    // ----------------------------------------
+
+    setMessage("");
+
+    setSelectedProduct(
+      product
+    );
 
     setAvailableVariants(
       available
@@ -193,8 +274,22 @@ function ScanAndSell() {
 
     setSelectedSize("");
 
-    setVariantSelectorOpen(true);
-  };
+    setVariantSelectorOpen(
+      true
+    );
+  } catch (error) {
+    console.error(
+      "Failed to load product variants:",
+      error
+    );
+
+    showMessage(
+      error.response?.data?.message ||
+        "Unable to load product details.",
+      "error"
+    );
+  }
+};
 
   // ==========================================
   // CLOSE VARIANT SELECTOR
@@ -241,6 +336,7 @@ function ScanAndSell() {
           (variant) =>
             variant.size
         )
+        .filter(Boolean)
     ),
   ];
 
@@ -258,6 +354,10 @@ function ScanAndSell() {
       return;
     }
 
+    // ----------------------------------------
+    // COLOR REQUIRED FOR ALL PRODUCTS
+    // ----------------------------------------
+
     if (!selectedColor) {
       showMessage(
         "Please select a color.",
@@ -267,7 +367,14 @@ function ScanAndSell() {
       return;
     }
 
-    if (!selectedSize) {
+    // ----------------------------------------
+    // SIZE REQUIRED ONLY FOR NON-SAREE
+    // ----------------------------------------
+
+    if (
+      !isSaree &&
+      !selectedSize
+    ) {
       showMessage(
         "Please select a size.",
         "error"
@@ -276,26 +383,59 @@ function ScanAndSell() {
       return;
     }
 
-    // Find exact physical unit
-    const variant =
-      availableVariants.find(
-        (item) =>
-          item.color ===
+    // ----------------------------------------
+    // FIND EXACT PHYSICAL UNIT
+    // ----------------------------------------
+
+    let variant;
+
+    if (isSaree) {
+      // --------------------------------------
+      // SAREE
+      // Color is enough to identify the unit.
+      // --------------------------------------
+
+      variant =
+        availableVariants.find(
+          (item) =>
+            item.color ===
             selectedColor &&
-          item.size ===
-            selectedSize
-      );
+            item.status ===
+              "AVAILABLE"
+        );
+    } else {
+      // --------------------------------------
+      // OTHER CATEGORIES
+      // Color + Size identify the unit.
+      // --------------------------------------
+
+      variant =
+        availableVariants.find(
+          (item) =>
+            item.color ===
+              selectedColor &&
+            item.size ===
+              selectedSize &&
+            item.status ===
+              "AVAILABLE"
+        );
+    }
 
     if (!variant) {
       showMessage(
-        "Selected color and size is not available.",
+        isSaree
+          ? "Selected color is not available."
+          : "Selected color and size is not available.",
         "error"
       );
 
       return;
     }
 
-    // Prevent adding the same physical unit twice
+    // ----------------------------------------
+    // PREVENT SAME PHYSICAL UNIT TWICE
+    // ----------------------------------------
+
     const alreadyInCart =
       cart.some(
         (item) =>
@@ -311,6 +451,10 @@ function ScanAndSell() {
 
       return;
     }
+
+    // ----------------------------------------
+    // CREATE CART ITEM
+    // ----------------------------------------
 
     const cartItem = {
       _id:
@@ -334,8 +478,11 @@ function ScanAndSell() {
       color:
         variant.color,
 
+      // Saree has no size
       size:
-        variant.size,
+        isSaree
+          ? null
+          : variant.size,
 
       sellingPrice:
         Number(
@@ -361,8 +508,14 @@ function ScanAndSell() {
 
     closeVariantSelector();
 
+    // ----------------------------------------
+    // SUCCESS MESSAGE
+    // ----------------------------------------
+
     showMessage(
-      `${selectedProduct.name} — ${variant.color} / ${variant.size} added to cart.`,
+      isSaree
+        ? `${selectedProduct.name} — ${variant.color} added to cart.`
+        : `${selectedProduct.name} — ${variant.color} / ${variant.size} added to cart.`,
       "success"
     );
   };
@@ -688,19 +841,27 @@ function ScanAndSell() {
     discountAmount;
 
   // ==========================================
-  // COMPLETE SALE
+  // COMPLETE CASH SALE
   // ==========================================
 
-  const completeSale =
+  const completeCashSale =
     async () => {
       if (
-        cart.length === 0
+        cart.length ===
+        0
       ) {
         showMessage(
           "Cart is empty.",
           "error"
         );
 
+        return;
+      }
+
+      if (
+        paymentMethod !==
+        "CASH"
+      ) {
         return;
       }
 
@@ -733,7 +894,8 @@ function ScanAndSell() {
               discount:
                 discountAmount,
 
-              paymentMethod,
+              paymentMethod:
+                "CASH",
             }
           );
 
@@ -742,7 +904,7 @@ function ScanAndSell() {
         // ------------------------------------
 
         showMessage(
-          `Sale completed successfully — ${response.data.sale.saleNumber}`,
+          `Cash collected successfully — Sale ${response.data.sale.saleNumber}`,
           "success"
         );
 
@@ -755,14 +917,14 @@ function ScanAndSell() {
         setProducts([]);
       } catch (error) {
         console.error(
-          "Complete sale error:",
+          "Cash sale error:",
           error
         );
 
         showMessage(
           error.response?.data
             ?.message ||
-            "Failed to complete sale.",
+            "Failed to complete cash sale.",
           "error"
         );
       } finally {
@@ -782,7 +944,9 @@ function ScanAndSell() {
       ====================================== */}
 
       <div className="page-header scan-sell-header">
+
         <div>
+
           <div className="breadcrumb">
             POINT OF SALE
           </div>
@@ -795,12 +959,14 @@ function ScanAndSell() {
             Scan a product QR or search your
             inventory to create a sale.
           </p>
+
         </div>
 
         <div className="pos-live-status">
           <span className="live-dot" />
           Ready to sell
         </div>
+
       </div>
 
       {/* ======================================
@@ -811,6 +977,7 @@ function ScanAndSell() {
         <div
           className={`pos-alert ${messageType}`}
         >
+
           {messageType ===
           "success" ? (
             <CheckCircle2
@@ -835,6 +1002,7 @@ function ScanAndSell() {
           >
             <X size={16} />
           </button>
+
         </div>
       )}
 
@@ -859,6 +1027,7 @@ function ScanAndSell() {
             <div className="pos-search-header">
 
               <div>
+
                 <span className="pos-section-kicker">
                   PRODUCT SEARCH
                 </span>
@@ -871,6 +1040,7 @@ function ScanAndSell() {
                   Search by name, SKU or scan
                   the QR attached to the product.
                 </p>
+
               </div>
 
               <button
@@ -886,6 +1056,7 @@ function ScanAndSell() {
 
                 Scan QR
               </button>
+
             </div>
 
             {/* SEARCH INPUT */}
@@ -910,6 +1081,7 @@ function ScanAndSell() {
               <span className="search-shortcut">
                 ⌕
               </span>
+
             </div>
 
             {/* SEARCH RESULTS */}
@@ -948,6 +1120,7 @@ function ScanAndSell() {
                         </div>
 
                         <div>
+
                           <strong>
                             {
                               product.name
@@ -963,6 +1136,7 @@ function ScanAndSell() {
                               product.category
                             }
                           </span>
+
                         </div>
 
                       </div>
@@ -1000,6 +1174,7 @@ function ScanAndSell() {
 
               </div>
             )}
+
           </div>
 
           {/* ==================================
@@ -1011,6 +1186,7 @@ function ScanAndSell() {
             <div className="cart-header">
 
               <div>
+
                 <span className="pos-section-kicker">
                   CURRENT ORDER
                 </span>
@@ -1030,6 +1206,7 @@ function ScanAndSell() {
                           : ""
                       } in this order`}
                 </p>
+
               </div>
 
               <div className="cart-count">
@@ -1045,6 +1222,7 @@ function ScanAndSell() {
                 </span>
 
               </div>
+
             </div>
 
             {/* EMPTY CART */}
@@ -1107,6 +1285,7 @@ function ScanAndSell() {
                           </h3>
 
                           <p>
+
                             {
                               item.sku
                             }
@@ -1116,13 +1295,25 @@ function ScanAndSell() {
                             </span>
 
                             <span className="cart-variant-text">
+
                               {
                                 item.color
                               }
-                              {" / "}
-                              {
-                                item.size
-                              }
+
+                              {!(
+                                item.category
+                                  ?.trim()
+                                  .toLowerCase() ===
+                                "saree"
+                              ) && (
+                                <>
+                                  {" / "}
+                                  {
+                                    item.size
+                                  }
+                                </>
+                              )}
+
                             </span>
 
                             <span>
@@ -1135,6 +1326,7 @@ function ScanAndSell() {
                             ).toLocaleString(
                               "en-IN"
                             )}
+
                           </p>
 
                         </div>
@@ -1165,13 +1357,25 @@ function ScanAndSell() {
                         </strong>
 
                         <span>
+
                           {
                             item.color
-                          }{" "}
-                          /{" "}
-                          {
-                            item.size
                           }
+
+                          {!(
+                            item.category
+                              ?.trim()
+                              .toLowerCase() ===
+                            "saree"
+                          ) && (
+                            <>
+                              {" / "}
+                              {
+                                item.size
+                              }
+                            </>
+                          )}
+
                         </span>
 
                       </div>
@@ -1199,7 +1403,9 @@ function ScanAndSell() {
 
               </div>
             )}
+
           </div>
+
         </div>
 
         {/* ====================================
@@ -1213,6 +1419,7 @@ function ScanAndSell() {
             <div className="bill-header">
 
               <div>
+
                 <span className="pos-section-kicker">
                   CHECKOUT
                 </span>
@@ -1220,11 +1427,13 @@ function ScanAndSell() {
                 <h2>
                   Bill summary
                 </h2>
+
               </div>
 
               <span className="bill-status">
                 Draft
               </span>
+
             </div>
 
             <div className="bill-body">
@@ -1282,6 +1491,7 @@ function ScanAndSell() {
                   />
 
                 </div>
+
               </div>
 
               {/* TOTAL */}
@@ -1289,6 +1499,7 @@ function ScanAndSell() {
               <div className="total-row">
 
                 <div>
+
                   <span>
                     Total payable
                   </span>
@@ -1296,6 +1507,7 @@ function ScanAndSell() {
                   <small>
                     Including all discounts
                   </small>
+
                 </div>
 
                 <strong>
@@ -1367,6 +1579,7 @@ function ScanAndSell() {
                           )
                         }
                       >
+
                         <Icon
                           size={18}
                         />
@@ -1376,56 +1589,102 @@ function ScanAndSell() {
                             label
                           }
                         </span>
+
                       </button>
                     )
                   )}
 
                 </div>
+
               </div>
 
-              {/* COMPLETE SALE */}
+              {/* PAYMENT ACTION */}
 
-              <button
-                type="button"
-                className="complete-sale-button"
-                disabled={
-                  loading ||
-                  cart.length ===
-                    0
-                }
-                onClick={
-                  completeSale
-                }
-              >
-                {loading ? (
-                  <>
-                    <span className="button-spinner" />
+              {paymentMethod ===
+              "CASH" ? (
+                <button
+                  type="button"
+                  className="complete-sale-button"
+                  disabled={
+                    loading ||
+                    cart.length ===
+                      0
+                  }
+                  onClick={
+                    completeCashSale
+                  }
+                >
 
-                    Processing sale...
-                  </>
-                ) : (
-                  <>
-                    Complete Sale
+                  {loading ? (
+                    <>
+                      <span className="button-spinner" />
 
-                    <span>
-                      ₹
-                      {total.toLocaleString(
-                        "en-IN"
-                      )}
-                    </span>
-                  </>
-                )}
-              </button>
+                      Processing cash sale...
+                    </>
+                  ) : (
+                    <>
+                      <Banknote
+                        size={19}
+                      />
+
+                      Cash Collected
+
+                      <span>
+                        ₹
+                        {total.toLocaleString(
+                          "en-IN"
+                        )}
+                      </span>
+                    </>
+                  )}
+
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="complete-sale-button payment-disabled-button"
+                  disabled
+                >
+
+                  {paymentMethod ===
+                  "UPI" ? (
+                    <>
+                      <Smartphone
+                        size={19}
+                      />
+
+                      UPI payment coming soon
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard
+                        size={19}
+                      />
+
+                      Card payment coming soon
+                    </>
+                  )}
+
+                </button>
+              )}
 
               <p className="checkout-note">
-                Selected physical units will
-                be marked as sold after
-                successful payment.
+
+                {paymentMethod ===
+                "CASH"
+                  ? "Click “Cash Collected” only after the customer has paid the cash."
+                  : paymentMethod ===
+                    "UPI"
+                  ? "UPI / QR payment will be connected after the cash flow is working."
+                  : "Razorpay/card payment will be connected after the cash flow is working."}
+
               </p>
 
             </div>
           </div>
+
         </aside>
+
       </div>
 
       {/* ======================================
@@ -1514,7 +1773,9 @@ function ScanAndSell() {
               </div>
 
             </div>
+
           </div>
+
         </div>
       )}
 
@@ -1543,8 +1804,9 @@ function ScanAndSell() {
                   </h2>
 
                   <p>
-                    Choose the available
-                    color and size.
+                    {isSaree
+                      ? "Choose the available color."
+                      : "Choose the available color and size."}
                   </p>
 
                 </div>
@@ -1566,12 +1828,14 @@ function ScanAndSell() {
               <div className="variant-product-summary">
 
                 <div className="variant-product-icon">
+
                   {selectedProduct.name
                     ?.charAt(
                       0
                     )
                     ?.toUpperCase() ||
                     "P"}
+
                 </div>
 
                 <div>
@@ -1604,6 +1868,7 @@ function ScanAndSell() {
                   )}
 
                 </div>
+
               </div>
 
               {/* COLOR */}
@@ -1611,11 +1876,13 @@ function ScanAndSell() {
               <div className="variant-field">
 
                 <label>
+
                   <Palette
                     size={16}
                   />
 
                   Color
+
                 </label>
 
                 <div className="select-wrapper">
@@ -1627,6 +1894,7 @@ function ScanAndSell() {
                     onChange={(
                       e
                     ) => {
+
                       setSelectedColor(
                         e.target
                           .value
@@ -1635,6 +1903,7 @@ function ScanAndSell() {
                       setSelectedSize(
                         ""
                       );
+
                     }}
                   >
 
@@ -1671,76 +1940,86 @@ function ScanAndSell() {
 
               </div>
 
-              {/* SIZE */}
+              {/* =================================
+                  SIZE
+                  ONLY FOR NON-SAREE
+              ================================= */}
 
-              <div className="variant-field">
+              {!isSaree && (
+                <div className="variant-field">
 
-                <label>
-                  <Ruler
-                    size={16}
-                  />
+                  <label>
 
-                  Size
-                </label>
+                    <Ruler
+                      size={16}
+                    />
 
-                <div className="select-wrapper">
+                    Size
 
-                  <select
-                    value={
-                      selectedSize
-                    }
-                    onChange={(
-                      e
-                    ) =>
-                      setSelectedSize(
-                        e.target
-                          .value
-                      )
-                    }
-                    disabled={
-                      !selectedColor
-                    }
-                  >
+                  </label>
 
-                    <option value="">
-                      {selectedColor
-                        ? "Select Size"
-                        : "Select color first"}
-                    </option>
+                  <div className="select-wrapper">
 
-                    {availableSizes.map(
-                      (
-                        size
-                      ) => (
-                        <option
-                          key={
-                            size
-                          }
-                          value={
-                            size
-                          }
-                        >
-                          {
-                            size
-                          }
-                        </option>
-                      )
-                    )}
+                    <select
+                      value={
+                        selectedSize
+                      }
+                      onChange={(
+                        e
+                      ) =>
+                        setSelectedSize(
+                          e.target
+                            .value
+                        )
+                      }
+                      disabled={
+                        !selectedColor
+                      }
+                    >
 
-                  </select>
+                      <option value="">
+                        {selectedColor
+                          ? "Select Size"
+                          : "Select color first"}
+                      </option>
 
-                  <ChevronDown
-                    size={18}
-                  />
+                      {availableSizes.map(
+                        (
+                          size
+                        ) => (
+                          <option
+                            key={
+                              size
+                            }
+                            value={
+                              size
+                            }
+                          >
+                            {
+                              size
+                            }
+                          </option>
+                        )
+                      )}
+
+                    </select>
+
+                    <ChevronDown
+                      size={18}
+                    />
+
+                  </div>
 
                 </div>
+              )}
 
-              </div>
-
-              {/* SELECTED VARIANT */}
+              {/* =================================
+                  SELECTED VARIANT
+              ================================= */}
 
               {selectedColor &&
-                selectedSize && (
+                (isSaree ||
+                  selectedSize) && (
                   <div className="selected-variant-preview">
 
                     <div>
@@ -1750,13 +2029,20 @@ function ScanAndSell() {
                       </span>
 
                       <strong>
+
                         {
                           selectedColor
-                        }{" "}
-                        /{" "}
-                        {
-                          selectedSize
                         }
+
+                        {!isSaree && (
+                          <>
+                            {" / "}
+                            {
+                              selectedSize
+                            }
+                          </>
+                        )}
+
                       </strong>
 
                     </div>
@@ -1768,7 +2054,9 @@ function ScanAndSell() {
                   </div>
                 )}
 
-              {/* ACTIONS */}
+              {/* =================================
+                  ACTIONS
+              ================================= */}
 
               <div className="variant-modal-actions">
 
@@ -1787,24 +2075,29 @@ function ScanAndSell() {
                   className="variant-add-button"
                   disabled={
                     !selectedColor ||
-                    !selectedSize
+                    (!isSaree &&
+                      !selectedSize)
                   }
                   onClick={
                     addSelectedVariantToCart
                   }
                 >
+
                   <ShoppingCart
                     size={18}
                   />
 
                   Add to Cart
+
                 </button>
 
               </div>
 
             </div>
+
           </div>
         )}
+
     </div>
   );
 }

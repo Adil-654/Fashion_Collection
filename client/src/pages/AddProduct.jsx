@@ -95,21 +95,37 @@ function AddProduct() {
 
     if (variants.length !== quantity) {
       alert(
-        "Please add color and size for all units."
+        formData.category === "Saree"
+          ? "Please add color for all units."
+          : "Please add color and size for all units."
       );
       return;
     }
 
     const incompleteVariant = variants.find(
-      (variant) =>
-        !variant.color.trim() ||
-        !variant.size.trim()
+      (variant) => {
+        const colorMissing =
+          !variant.color.trim();
+
+        const sizeMissing =
+          formData.category !== "Saree" &&
+          !variant.size.trim();
+
+        return colorMissing || sizeMissing;
+      }
     );
 
     if (incompleteVariant) {
-      alert(
-        `Please enter color and size for Unit ${incompleteVariant.unitNumber}.`
-      );
+      if (formData.category === "Saree") {
+        alert(
+          `Please enter color for Unit ${incompleteVariant.unitNumber}.`
+        );
+      } else {
+        alert(
+          `Please enter color and size for Unit ${incompleteVariant.unitNumber}.`
+        );
+      }
+
       return;
     }
 
@@ -127,9 +143,14 @@ function AddProduct() {
           formData.sellingPrice
         ),
         quantity,
+
         variants: variants.map((variant) => ({
           color: variant.color.trim(),
-          size: variant.size.trim(),
+
+          size:
+            formData.category === "Saree"
+              ? null
+              : variant.size.trim(),
         })),
       });
 
@@ -289,6 +310,9 @@ function AddProduct() {
   // ==========================================
   // FORM
   // ==========================================
+
+  const isSaree =
+    formData.category === "Saree";
 
   return (
     <div className="add-product-page">
@@ -555,8 +579,9 @@ function AddProduct() {
                 </h2>
 
                 <p>
-                  Enter color and size for
-                  each individual unit.
+                  {isSaree
+                    ? "Enter color for each individual unit."
+                    : "Enter color and size for each individual unit."}
                 </p>
               </div>
             </div>
@@ -569,15 +594,23 @@ function AddProduct() {
                 </strong>
 
                 <span>
-                  Add the actual color and size
-                  of every piece.
+                  {isSaree
+                    ? "Add the actual color of every piece."
+                    : "Add the actual color and size of every piece."}
                 </span>
               </div>
             </div>
 
             <div className="unit-table">
 
-              <div className="unit-header">
+              <div
+                className="unit-header"
+                style={{
+                  gridTemplateColumns: isSaree
+                    ? "1fr 1fr"
+                    : "1fr 1fr 1fr",
+                }}
+              >
                 <div>
                   Unit
                 </div>
@@ -586,9 +619,11 @@ function AddProduct() {
                   Color
                 </div>
 
-                <div>
-                  Size
-                </div>
+                {!isSaree && (
+                  <div>
+                    Size
+                  </div>
+                )}
               </div>
 
               {variants.map(
@@ -596,6 +631,11 @@ function AddProduct() {
                   <div
                     className="unit-row"
                     key={index}
+                    style={{
+                      gridTemplateColumns: isSaree
+                        ? "1fr 1fr"
+                        : "1fr 1fr 1fr",
+                    }}
                   >
 
                     <div className="unit-number">
@@ -641,27 +681,28 @@ function AddProduct() {
                       />
                     </div>
 
-                    <div className="unit-field">
-                      <label>
-                        Size
-                      </label>
+                    {!isSaree && (
+                      <div className="unit-field">
+                        <label>
+                          Size
+                        </label>
 
-                      <input
-                        type="text"
-                        placeholder="e.g. M / XL / Free Size"
-                        value={
-                          variant.size
-                        }
-                        onChange={(e) =>
-                          handleVariantChange(
-                            index,
-                            "size",
-                            e.target.value
-                          )
-                        }
-                        required
-                      />
-                    </div>
+                        <input
+                          type="text"
+                          placeholder="e.g. M / XL / Free Size"
+                          value={
+                            variant.size
+                          }
+                          onChange={(e) =>
+                            handleVariantChange(
+                              index,
+                              "size",
+                              e.target.value
+                            )
+                          }
+                        />
+                      </div>
+                    )}
 
                   </div>
                 )

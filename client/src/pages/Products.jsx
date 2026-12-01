@@ -611,160 +611,110 @@ function Products() {
       {/* ====================================== */}
 
       {deleteProduct && (
+  <div
+    className="delete-overlay"
+    onClick={closeDeleteModal}
+  >
+    <div
+      className="delete-modal"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {/* Close */}
+      <button
+        className="delete-close"
+        onClick={closeDeleteModal}
+        disabled={!!deletingId}
+        type="button"
+        aria-label="Close"
+      >
+        <X size={18} />
+      </button>
 
-        <div
-          className="delete-overlay"
-          onClick={
-            closeDeleteModal
-          }
-        >
+      {/* Icon */}
+      <div className="delete-icon">
+        <Trash2 size={26} strokeWidth={2.2} />
+      </div>
 
-          <div
-            className="delete-modal"
-            onClick={(e) =>
-              e.stopPropagation()
-            }
-          >
+      {/* Content */}
+      <div className="delete-content">
+        <h2>Delete Product?</h2>
 
-            {/* CLOSE */}
+        <p>
+          You are about to delete{" "}
+          <strong>{deleteProduct.name}</strong>.
+          <br />
+          This action cannot be undone.
+        </p>
+      </div>
 
-            <button
-              className="delete-close"
-              onClick={
-                closeDeleteModal
-              }
-              disabled={
-                !!deletingId
-              }
-              aria-label="Close"
-              type="button"
-            >
-              <X size={19} />
-            </button>
-
-            {/* ICON */}
-
-            <div className="delete-icon">
-              <Trash2 size={25} />
-            </div>
-
-            {/* CONTENT */}
-
-            <h2>
-              Delete Product?
-            </h2>
-
-            <p>
-              Are you sure you want
-              to delete{" "}
-              <strong>
-                {
-                  deleteProduct.name
-                }
-              </strong>
-              ?
-            </p>
-
-            {/* PRODUCT INFO */}
-
-            <div className="delete-product-info">
-
-              <div>
-                <span>
-                  SKU
-                </span>
-
-                <strong>
-                  {
-                    deleteProduct.sku
-                  }
-                </strong>
-              </div>
-
-              <div>
-                <span>
-                  Current Stock
-                </span>
-
-                <strong>
-                  {
-                    deleteProduct.quantity
-                  }{" "}
-                  units
-                </strong>
-              </div>
-
-            </div>
-
-            {/* WARNING */}
-
-            <div className="delete-warning">
-
-              <AlertCircle
-                size={16}
-              />
-
-              <span>
-                This product will be
-                removed from active
-                inventory. Existing
-                sales history will
-                remain preserved.
-              </span>
-
-            </div>
-
-            {/* ACTIONS */}
-
-            <div className="delete-actions">
-
-              <button
-                className="delete-cancel"
-                onClick={
-                  closeDeleteModal
-                }
-                disabled={
-                  !!deletingId
-                }
-                type="button"
-              >
-                Cancel
-              </button>
-
-              <button
-                className="delete-confirm"
-                onClick={
-                  handleDelete
-                }
-                disabled={
-                  !!deletingId
-                }
-                type="button"
-              >
-
-                {deletingId ? (
-                  <>
-                    <span className="delete-spinner"></span>
-                    Deleting...
-                  </>
-                ) : (
-                  <>
-                    <Trash2
-                      size={17}
-                    />
-                    Delete Product
-                  </>
-                )}
-
-              </button>
-
-            </div>
-
-          </div>
-
+      {/* Product Details */}
+      <div className="delete-product-info">
+        <div className="delete-info-item">
+          <span>PRODUCT</span>
+          <strong>{deleteProduct.name}</strong>
         </div>
-      )}
 
+        <div className="delete-info-item">
+          <span>SKU</span>
+          <strong>{deleteProduct.sku}</strong>
+        </div>
+
+        <div className="delete-info-item">
+          <span>CURRENT STOCK</span>
+          <strong>
+            {deleteProduct.quantity || 0} units
+          </strong>
+        </div>
+      </div>
+
+      {/* Warning */}
+      <div className="delete-warning">
+        <AlertCircle size={17} />
+
+        <div>
+          <strong>Important</strong>
+
+          <span>
+            Deleting this product will remove it from
+            active inventory. Existing sales history will
+            remain preserved.
+          </span>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="delete-actions">
+        <button
+          className="delete-cancel"
+          onClick={closeDeleteModal}
+          disabled={!!deletingId}
+          type="button"
+        >
+          Cancel
+        </button>
+
+        <button
+          className="delete-confirm"
+          onClick={handleDelete}
+          disabled={!!deletingId}
+          type="button"
+        >
+          {deletingId ? (
+            <>
+              <span className="delete-spinner"></span>
+              Deleting...
+            </>
+          ) : (
+            <>
+              <Trash2 size={16} />
+              Delete Product
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  </div>
+)}
       {/* ====================================== */}
       {/* TOAST */}
       {/* ====================================== */}

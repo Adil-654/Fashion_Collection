@@ -1,13 +1,18 @@
-const express = require("express");
+const dns = require("dns");
+dns.setServers(["8.8.8.8", "1.1.1.1"]);   // fixes querySrv ECONNREFUSED
+dns.setDefaultResultOrder("ipv4first");   // optional, can keep
+
 const dotenv = require("dotenv");
+dotenv.config();                           // load env before anything else
+
+const express = require("express");
 const cors = require("cors");
-const scanRoutes = require("./routes/scanRoutes");
 const connectDB = require("./config/db");
+const scanRoutes = require("./routes/scanRoutes");
 const productRoutes = require("./routes/productRoutes");
 const saleRoutes = require("./routes/saleRoutes");
 const inventoryRoutes = require("./routes/inventoryRoutes");
 const returnRoutes = require("./routes/returnRoutes");
-dotenv.config();
 
 const app = express();
 

@@ -11,7 +11,6 @@ import {
 
 import {
   Link,
-  useNavigate,
   useParams,
 } from "react-router-dom";
 
@@ -20,7 +19,6 @@ import "./add-product.css";
 
 function EditProduct() {
   const { id } = useParams();
-  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,6 +35,13 @@ function EditProduct() {
   });
 
   const [variants, setVariants] = useState([]);
+
+  // ==========================================
+  // CHECK CATEGORY
+  // ==========================================
+
+  const isSaree =
+    formData.category === "Saree";
 
   // ==========================================
   // FETCH PRODUCT
@@ -107,6 +112,20 @@ function EditProduct() {
       ...prev,
       [name]: value,
     }));
+
+    // If category changes to Saree,
+    // clear size because Saree doesn't use size.
+    if (
+      name === "category" &&
+      value === "Saree"
+    ) {
+      setVariants((prev) =>
+        prev.map((variant) => ({
+          ...variant,
+          size: "",
+        }))
+      );
+    }
   };
 
   // ==========================================
@@ -153,7 +172,6 @@ function EditProduct() {
   const removeUnit = (index) => {
     const variant = variants[index];
 
-    // SOLD unit cannot be removed
     if (variant.status === "SOLD") {
       setError(
         "A sold unit cannot be removed from the product."
@@ -217,7 +235,11 @@ function EditProduct() {
         }.`;
       }
 
-      if (!variants[i].size.trim()) {
+      // Size is required only for non-Saree products
+      if (
+        !isSaree &&
+        !variants[i].size.trim()
+      ) {
         return `Size is required for Unit ${
           i + 1
         }.`;
@@ -264,8 +286,12 @@ function EditProduct() {
             ...(variant._id
               ? { _id: variant._id }
               : {}),
+
             color: variant.color.trim(),
-            size: variant.size.trim(),
+
+            size: isSaree
+              ? null
+              : variant.size.trim(),
           })
         ),
       };
@@ -283,7 +309,6 @@ function EditProduct() {
         "Product updated successfully."
       );
 
-      // Refresh local variant data
       setVariants(
         (updatedProduct.variants ||
           []).map((variant, index) => ({
@@ -697,14 +722,17 @@ function EditProduct() {
             </div>
 
             <div>
+
               <h2>
                 Unit Details
               </h2>
 
               <p>
-                Manage color and size for
-                each physical unit.
+                {isSaree
+                  ? "Manage color for each physical unit."
+                  : "Manage color and size for each physical unit."}
               </p>
+
             </div>
 
           </div>
@@ -755,7 +783,17 @@ function EditProduct() {
           {variants.length > 0 ? (
             <div className="unit-table">
 
-              <div className="unit-header">
+              {/* HEADER */}
+
+              <div
+                className="unit-header"
+                style={{
+                  gridTemplateColumns:
+                    isSaree
+                      ? "1fr 1fr 1fr 1fr"
+                      : "1fr 1fr 1fr 1fr 1fr",
+                }}
+              >
 
                 <div>
                   Unit
@@ -765,9 +803,11 @@ function EditProduct() {
                   Color
                 </div>
 
-                <div>
-                  Size
-                </div>
+                {!isSaree && (
+                  <div>
+                    Size
+                  </div>
+                )}
 
                 <div>
                   Status
@@ -796,6 +836,12 @@ function EditProduct() {
                         variant._id ||
                         `new-${index}`
                       }
+                      style={{
+                        gridTemplateColumns:
+                          isSaree
+                            ? "1fr 1fr 1fr 1fr"
+                            : "1fr 1fr 1fr 1fr 1fr",
+                      }}
                     >
 
                       {/* UNIT */}
@@ -852,36 +898,40 @@ function EditProduct() {
                               e.target.value
                             )
                           }
+                          required
                         />
 
                       </div>
 
                       {/* SIZE */}
 
-                      <div className="unit-field">
+                      {!isSaree && (
+                        <div className="unit-field">
 
-                        <label>
-                          Size
-                        </label>
+                          <label>
+                            Size
+                          </label>
 
-                        <input
-                          type="text"
-                          value={
-                            variant.size
-                          }
-                          disabled={
-                            isSold
-                          }
-                          onChange={(e) =>
-                            handleVariantChange(
-                              index,
-                              "size",
-                              e.target.value
-                            )
-                          }
-                        />
+                          <input
+                            type="text"
+                            value={
+                              variant.size
+                            }
+                            disabled={
+                              isSold
+                            }
+                            onChange={(e) =>
+                              handleVariantChange(
+                                index,
+                                "size",
+                                e.target.value
+                              )
+                            }
+                            required
+                          />
 
-                      </div>
+                        </div>
+                      )}
 
                       {/* STATUS */}
 
@@ -933,6 +983,7 @@ function EditProduct() {
             </div>
           ) : (
             <div className="variant-empty">
+
               <Package size={25} />
 
               <p>
@@ -948,6 +999,7 @@ function EditProduct() {
               >
                 Add First Unit
               </button>
+
             </div>
           )}
 

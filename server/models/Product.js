@@ -10,8 +10,8 @@ const variantSchema = new mongoose.Schema(
 
     size: {
       type: String,
-      required: true,
       trim: true,
+      default: null,
     },
 
     status: {
